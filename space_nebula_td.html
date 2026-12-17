@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Space Nebula TD — 2D Tower Defense</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #050711;
+    color: #e2e8f0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .hud-top {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-group {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    pointer-events: auto;
+  }
+  .pill {
+    background: rgba(13, 19, 38, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    box-shadow: 0 0 18px rgba(14, 165, 233, 0.18), inset 0 0 10px rgba(56, 189, 248, 0.08);
+    backdrop-filter: blur(8px);
+    padding: 8px 16px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .pill.money {
+    border-color: rgba(250, 204, 21, 0.55);
+    box-shadow: 0 0 20px rgba(250, 204, 21, 0.2);
+    color: #fde047;
+    font-size: 17px;
+  }
+  .pill.hp {
+    border-color: rgba(244, 63, 94, 0.5);
+    color: #fda4af;
+  }
+  .btn {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border: 1px solid #7dd3fc;
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    box-shadow: 0 0 15px rgba(37, 99, 235, 0.4);
+  }
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.15);
+    box-shadow: 0 0 22px rgba(56, 189, 248, 0.65);
+  }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    filter: grayscale(0.6);
+  }
+  .btn.warn {
+    background: linear-gradient(135deg, #dc2626, #991b1b);
+    border-color: #fca5a5;
+    box-shadow: 0 0 15px rgba(220, 38, 38, 0.4);
+  }
+  .btn.gold {
+    background: linear-gradient(135deg, #d97706, #b45309);
+    border-color: #fde047;
+    box-shadow: 0 0 15px rgba(245, 158, 11, 0.35);
+  }
+  .btn.ult {
+    background: linear-gradient(135deg, #7c3aed, #4f46e5);
+    border-color: #c4b5fd;
+    box-shadow: 0 0 16px rgba(124, 58, 237, 0.45);
+  }
+
+  .hud-bottom {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    z-index: 10;
+  }
+
+  .shop-modal {
+    position: fixed;
+    bottom: 78px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    width: 680px;
+    max-width: 94vw;
+    background: rgba(10, 15, 32, 0.94);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(14, 165, 233, 0.25);
+    backdrop-filter: blur(12px);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 20;
+  }
+  .shop-modal.open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .shop-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  .shop-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  .turret-card {
+    background: rgba(20, 29, 58, 0.85);
+    border: 2px solid rgba(71, 85, 105, 0.5);
+    border-radius: 12px;
+    padding: 12px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .turret-card:hover {
+    border-color: #38bdf8;
+    background: rgba(30, 41, 82, 0.95);
+  }
+  .turret-card.selected {
+    border-color: #38bdf8;
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.4), inset 0 0 12px rgba(56, 189, 248, 0.15);
+    background: rgba(14, 116, 144, 0.25);
+  }
+  .turret-icon {
+    width: 48px;
+    height: 48px;
+  }
+  .turret-name { font-weight: 700; font-size: 13px; color: #f8fafc; }
+  .turret-desc { font-size: 11px; color: #94a3b8; line-height: 1.25; }
+  .turret-cost { font-weight: 700; font-size: 13px; color: #fde047; margin-top: auto; }
+  .shop-footer {
+    margin-top: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.8);
+    padding: 10px 14px;
+    border-radius: 12px;
+  }
+
+  .upgrade-panel {
+    position: fixed;
+    right: 18px;
+    top: 76px;
+    width: 260px;
+    background: rgba(10, 15, 32, 0.92);
+    border: 1px solid rgba(168, 85, 247, 0.5);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.75), 0 0 25px rgba(168, 85, 247, 0.2);
+    backdrop-filter: blur(10px);
+    display: none;
+    z-index: 15;
+  }
+  .upgrade-panel.visible { display: block; }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin: 6px 0;
+    color: #cbd5e1;
+  }
+
+  .overlay-screen {
+    position: fixed;
+    inset: 0;
+    background: rgba(3, 6, 16, 0.86);
+    backdrop-filter: blur(8px);
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 50;
+    gap: 16px;
+    text-align: center;
+  }
+  .overlay-screen.visible { display: flex; }
+  .overlay-title {
+    font-size: 46px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #38bdf8, #c084fc, #f472b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hint-badge {
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(14, 165, 233, 0.2);
+    border: 1px solid #38bdf8;
+    color: #e0f2fe;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    pointer-events: none;
+    display: none;
+    z-index: 12;
+  }
+  .hint-badge.visible { display: block; }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div class="hud-top">
+  <div class="hud-group">
+    <div class="pill hp">❤️ База (Ур. <span id="baseLvl">1</span>): <span id="baseHp">100</span>/<span id="baseMaxHp">100</span></div>
+    <div class="pill">🌊 Волна: <span id="waveNum">0</span></div>
+    <div class="pill">🔥 Комбо: <span id="comboNum">x1.0</span></div>
+  </div>
+  <div class="hud-group">
+    <button class="btn" id="btnBaseUpgrade" onclick="upgradeBase()">⬆️ База ($120)</button>
+    <button class="btn" id="btnSpeed" onclick="toggleSpeed()">⏩ 1x</button>
+    <div class="pill money">💎 <span id="moneyVal">250</span></div>
+  </div>
+</div>
+
+<div class="hint-badge" id="buildHint">ЛКМ — поставить турель | ПКМ — отмена или продажа башни</div>
+
+<div class="upgrade-panel" id="upgradePanel">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+    <strong id="selName" style="color:#38bdf8; font-size:15px;">Турель</strong>
+    <button onclick="closeUpgradePanel()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:16px;">✕</button>
+  </div>
+  <div class="stat-row"><span>Уровень эволюции:</span><strong id="selLvl" style="color:#fde047;">1</strong></div>
+  <div class="stat-row"><span>Урон:</span><span id="selDmg">0</span></div>
+  <div class="stat-row"><span>Радиус:</span><span id="selRange">0</span></div>
+  <div class="stat-row"><span>Скорострельность:</span><span id="selRate">0</span></div>
+  <div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+    <button class="btn gold" id="btnUpgradeTurret" onclick="upgradeSelectedTurret()">⬆️ Улучшить ($80)</button>
+    <button class="btn warn" id="btnSellTurret" onclick="sellSelectedTurret()">💰 Продать (+$40)</button>
+  </div>
+</div>
+
+<div class="hud-bottom">
+  <button class="btn" onclick="toggleShop()">🛒 Магазин турелей</button>
+  <button class="btn gold" id="btnNextWave" onclick="startNextWave()">🚀 Запустить волну</button>
+  <button class="btn ult" id="btnUlt" onclick="triggerOrbitalStrike()">☄️ Орбитальный удар (Готово)</button>
+</div>
+
+<div class="shop-modal" id="shopModal">
+  <div class="shop-header">
+    <strong style="font-size:16px; color:#38bdf8;">🚀 Космический Арсенал</strong>
+    <button onclick="toggleShop()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:18px;">✕</button>
+  </div>
+  <div class="shop-grid" id="shopGrid"></div>
+  <div class="shop-footer">
+    <div id="shopSelectedInfo" style="font-size:13px; color:#cbd5e1;">Выберите турель из списка выше</div>
+    <button class="btn" id="btnConfirmBuild" onclick="enterBuildMode()" disabled>🔨 Построить</button>
+  </div>
+</div>
+
+<div class="overlay-screen" id="gameOverScreen">
+  <div class="overlay-title">БАЗА УНИЧТОЖЕНА</div>
+  <p style="font-size:18px; color:#cbd5e1;">Вы продержались до волны <strong id="finalWave">0</strong></p>
+  <button class="btn" style="font-size:18px; padding:12px 28px;" onclick="resetGame()">🔄 Играть заново</button>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight;
+window.addEventListener('resize', () => {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  buildPath();
+});
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playTone(freq, type = 'sine', duration = 0.08, vol = 0.06, slide = 0) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), audioCtx.currentTime + duration);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+const TURRET_TYPES = [
+  {
+    id: 'laser',
+    name: 'Импульс-Лазер',
+    desc: 'Быстрая стрельба по одиночным целям',
+    cost: 60,
+    color: '#38bdf8',
+    range: 145,
+    damage: 14,
+    fireRate: 0.32,
+    projSpeed: 540,
+    splash: 0,
+    slow: 0
+  },
+  {
+    id: 'plasma',
+    name: 'Плазма-Мортира',
+    desc: 'Взрывной урон по группе врагов',
+    cost: 110,
+    color: '#f97316',
+    range: 165,
+    damage: 34,
+    fireRate: 1.05,
+    projSpeed: 360,
+    splash: 58,
+    slow: 0
+  },
+  {
+    id: 'cryo',
+    name: 'Крио-Излучатель',
+    desc: 'Замедляет врагов в зоне поражения',
+    cost: 90,
+    color: '#2dd4bf',
+    range: 140,
+    damage: 10,
+    fireRate: 0.65,
+    projSpeed: 460,
+    splash: 42,
+    slow: 0.45
+  },
+  {
+    id: 'railgun',
+    name: 'Рейлган «Нова»',
+    desc: 'Сверхдальний луч огромной мощности',
+    cost: 160,
+    color: '#c084fc',
+    range: 245,
+    damage: 85,
+    fireRate: 1.65,
+    projSpeed: 880,
+    splash: 0,
+    slow: 0
+  }
+];
+
+let state = {
+  money: 250,
+  baseHp: 100,
+  baseMaxHp: 100,
+  baseLevel: 1,
+  baseUpgradeCost: 120,
+  wave: 0,
+  waveActive: false,
+  gameSpeed: 1,
+  combo: 1.0,
+  comboTimer: 0,
+  ultCooldown: 0,
+  ultMaxCooldown: 25,
+  shake: 0,
+  hitStop: 0,
+  shopOpen: false,
+  selectedShopTurret: TURRET_TYPES[0],
+  buildModeTurret: null,
+  selectedPlacedTurret: null,
+  mouseX: 0,
+  mouseY: 0
+};
+
+let pathPoints = [];
+let turrets = [];
+let enemies = [];
+let projectiles = [];
+let particles = [];
+let floatingTexts = [];
+let spawnQueue = [];
+let spawnTimer = 0;
+
+const stars = Array.from({ length: 160 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  r: Math.random() * 1.8 + 0.4,
+  layer: Math.floor(Math.random() * 3) + 1,
+  alpha: Math.random() * 0.7 + 0.3
+}));
+let shootingStars = [];
+
+function buildPath() {
+  pathPoints = [
+    { x: 0, y: H * 0.25 },
+    { x: W * 0.24, y: H * 0.25 },
+    { x: W * 0.24, y: H * 0.72 },
+    { x: W * 0.54, y: H * 0.72 },
+    { x: W * 0.54, y: H * 0.30 },
+    { x: W * 0.80, y: H * 0.30 },
+    { x: W * 0.80, y: H * 0.65 },
+    { x: W * 0.93, y: H * 0.65 }
+  ];
+}
+buildPath();
+
+function initShopUI() {
+  const grid = document.getElementById('shopGrid');
+  grid.innerHTML = '';
+  TURRET_TYPES.forEach(t => {
+    const card = document.createElement('div');
+    card.className = 'turret-card' + (state.selectedShopTurret && state.selectedShopTurret.id === t.id ? ' selected' : '');
+    card.onclick = () => {
+      state.selectedShopTurret = t;
+      initShopUI();
+      updateUI();
+    };
+    card.innerHTML = `<svg class="turret-icon" viewBox="0 0 60 60">
+      <circle cx="30" cy="30" r="24" fill="${t.color}22" stroke="${t.color}" stroke-width="2"/>
+      <polygon points="30,10 44,42 30,36 16,42" fill="${t.color}"/>
+      <circle cx="30" cy="30" r="6" fill="#fff"/>
+    </svg>
+    <div class="turret-name">${t.name}</div>
+    <div class="turret-desc">${t.desc}</div>
+    <div class="turret-cost">💎 ${t.cost}</div>`;
+    grid.appendChild(card);
+  });
+}
+
+function toggleShop() {
+  state.shopOpen = !state.shopOpen;
+  document.getElementById('shopModal').classList.toggle('open', state.shopOpen);
+  if (state.shopOpen) {
+    closeUpgradePanel();
+    state.buildModeTurret = null;
+  }
+  updateUI();
+}
+
+function enterBuildMode() {
+  const t = state.selectedShopTurret;
+  if (!t || state.money < t.cost) return;
+  state.buildModeTurret = t;
+  state.shopOpen = false;
+  document.getElementById('shopModal').classList.remove('open');
+  updateUI();
+}
+
+function closeUpgradePanel() {
+  state.selectedPlacedTurret = null;
+  document.getElementById('upgradePanel').classList.remove('visible');
+}
+
+function openUpgradePanel(turret) {
+  state.selectedPlacedTurret = turret;
+  state.buildModeTurret = null;
+  state.shopOpen = false;
+  document.getElementById('shopModal').classList.remove('open');
+  document.getElementById('upgradePanel').classList.add('visible');
+  updateUI();
+}
+
+function upgradeSelectedTurret() {
+  const t = state.selectedPlacedTurret;
+  if (!t || state.money < t.upgradeCost) return;
+  state.money -= t.upgradeCost;
+  t.level++;
+  t.totalInvested += t.upgradeCost;
+  t.upgradeCost = Math.round(t.upgradeCost * 1.65);
+  t.damage = Math.round(t.damage * 1.42);
+  t.range = Math.round(t.range * 1.08);
+  t.fireRate = Math.max(0.12, +(t.fireRate * 0.88).toFixed(2));
+  spawnParticles(t.x, t.y, t.color, 22);
+  playTone(520, 'triangle', 0.16, 0.08, 280);
+  updateUI();
+}
+
+function sellSelectedTurret() {
+  const t = state.selectedPlacedTurret;
+  if (!t) return;
+  const refund = Math.round(t.totalInvested * 0.7);
+  state.money += refund;
+  addFloatingText(t.x, t.y - 10, `+$${refund}`, '#fde047');
+  spawnParticles(t.x, t.y, '#fde047', 16);
+  turrets = turrets.filter(item => item !== t);
+  closeUpgradePanel();
+  playTone(300, 'sine', 0.12, 0.06, -120);
+  updateUI();
+}
+
+function upgradeBase() {
+  if (state.money < state.baseUpgradeCost) return;
+  state.money -= state.baseUpgradeCost;
+  state.baseLevel++;
+  state.baseMaxHp += 40;
+  state.baseHp = Math.min(state.baseMaxHp, state.baseHp + 50);
+  state.baseUpgradeCost = Math.round(state.baseUpgradeCost * 1.55);
+  const end = pathPoints[pathPoints.length - 1];
+  spawnParticles(end.x, end.y, '#38bdf8', 30);
+  playTone(440, 'triangle', 0.2, 0.08, 320);
+  updateUI();
+}
+
+function toggleSpeed() {
+  state.gameSpeed = state.gameSpeed === 1 ? 2 : 1;
+  document.getElementById('btnSpeed').textContent = `⏩ ${state.gameSpeed}x`;
+}
+
+function triggerOrbitalStrike() {
+  if (state.ultCooldown > 0 || enemies.length === 0) return;
+  state.ultCooldown = state.ultMaxCooldown;
+  state.shake = 16;
+  playTone(140, 'sawtooth', 0.45, 0.12, -100);
+  enemies.forEach(e => {
+    const dmg = 140 + state.wave * 25;
+    damageEnemy(e, dmg, '#c084fc');
+    spawnParticles(e.x, e.y, '#c084fc', 18);
+  });
+  updateUI();
+}
+
+function startNextWave() {
+  if (state.waveActive) return;
+  state.wave++;
+  state.waveActive = true;
+  spawnQueue = [];
+
+  const count = 6 + state.wave * 2;
+  const hpScale = Math.pow(1.16, state.wave - 1);
+
+  for (let i = 0; i < count; i++) {
+    const isFast = state.wave >= 2 && i % 4 === 1;
+    const isTank = state.wave >= 3 && i % 5 === 3;
+    spawnQueue.push({
+      type: isTank ? 'tank' : isFast ? 'fast' : 'scout',
+      hp: Math.round((isTank ? 115 : isFast ? 36 : 52) * hpScale),
+      speed: isTank ? 44 : isFast ? 105 : 70,
+      reward: isTank ? 24 : isFast ? 13 : 15,
+      radius: isTank ? 18 : isFast ? 11 : 14,
+      color: isTank ? '#f43f5e' : isFast ? '#34d399' : '#fbbf24',
+      isBoss: false,
+      shield: 0
+    });
+  }
+
+  if (state.wave % 3 === 0) {
+    spawnQueue.push({
+      type: 'boss',
+      hp: Math.round(520 * hpScale),
+      maxHp: Math.round(520 * hpScale),
+      speed: 34,
+      reward: 120,
+      radius: 28,
+      color: '#e879f9',
+      isBoss: true,
+      shield: Math.round(180 * hpScale),
+      spawnedMinions: false
+    });
+  }
+
+  spawnTimer = 0.2;
+  playTone(360, 'sine', 0.22, 0.08, 180);
+  updateUI();
+}
+
+function isNearPath(x, y) {
+  for (let i = 0; i < pathPoints.length - 1; i++) {
+    const a = pathPoints[i], b = pathPoints[i + 1];
+    const l2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+    let t = l2 === 0 ? 0 : ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / l2;
+    t = Math.max(0, Math.min(1, t));
+    const px = a.x + t * (b.x - a.x);
+    const py = a.y + t * (b.y - a.y);
+    if (Math.hypot(x - px, y - py) < 38) return true;
+  }
+  return false;
+}
+
+function canPlaceAt(x, y) {
+  if (y < 75 || y > H - 80) return false;
+  if (isNearPath(x, y)) return false;
+  for (const t of turrets) {
+    if (Math.hypot(t.x - x, t.y - y) < 42) return false;
+  }
+  return true;
+}
+
+canvas.addEventListener('mousemove', e => {
+  state.mouseX = e.clientX;
+  state.mouseY = e.clientY;
+});
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button === 0) {
+    if (state.buildModeTurret) {
+      const bp = state.buildModeTurret;
+      if (state.money >= bp.cost && canPlaceAt(e.clientX, e.clientY)) {
+        state.money -= bp.cost;
+        turrets.push({
+          ...bp,
+          x: e.clientX,
+          y: e.clientY,
+          level: 1,
+          angle: 0,
+          cooldown: 0,
+          upgradeCost: Math.round(bp.cost * 0.9),
+          totalInvested: bp.cost
+        });
+        spawnParticles(e.clientX, e.clientY, bp.color, 20);
+        playTone(480, 'triangle', 0.12, 0.08, 220);
+        if (state.money < bp.cost) state.buildModeTurret = null;
+        updateUI();
+      }
+      return;
+    }
+
+    const clicked = turrets.find(t => Math.hypot(t.x - e.clientX, t.y - e.clientY) < 24);
+    if (clicked) {
+      openUpgradePanel(clicked);
+    } else {
+      closeUpgradePanel();
+    }
+  }
+});
+
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (state.buildModeTurret) {
+    state.buildModeTurret = null;
+    updateUI();
+    return;
+  }
+  const clicked = turrets.find(t => Math.hypot(t.x - e.clientX, t.y - e.clientY) < 24);
+  if (clicked) {
+    state.selectedPlacedTurret = clicked;
+    sellSelectedTurret();
+  }
+});
+
+function spawnParticles(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = Math.random() * 140 + 30;
+    particles.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      life: 1,
+      decay: Math.random() * 1.8 + 1.2,
+      size: Math.random() * 3.5 + 1.5,
+      color
+    });
+  }
+}
+
+function addFloatingText(x, y, text, color = '#fff') {
+  floatingTexts.push({ x, y, text, color, life: 1 });
+}
+
+function damageEnemy(e, dmg, color) {
+  if (e.shield > 0) {
+    const absorbed = Math.min(e.shield, dmg);
+    e.shield -= absorbed;
+    dmg -= absorbed;
+    addFloatingText(e.x, e.y - 16, `🛡️-${Math.round(absorbed)}`, '#38bdf8');
+  }
+  if (dmg > 0) {
+    e.hp -= dmg;
+    addFloatingText(e.x, e.y - 10, `-${Math.round(dmg)}`, color);
+  }
+  if (e.isBoss && !e.spawnedMinions && e.hp < e.maxHp * 0.5) {
+    e.spawnedMinions = true;
+    for (let i = 0; i < 3; i++) {
+      enemies.push({
+        type: 'fast',
+        x: e.x + (Math.random() - 0.5) * 20,
+        y: e.y + (Math.random() - 0.5) * 20,
+        pathIndex: e.pathIndex,
+        hp: Math.round(45 * Math.pow(1.15, state.wave)),
+        maxHp: Math.round(45 * Math.pow(1.15, state.wave)),
+        speed: 98,
+        reward: 10,
+        radius: 11,
+        color: '#34d399',
+        slowTimer: 0,
+        shield: 0,
+        isBoss: false
+      });
+    }
+  }
+}
+
+function update(dt) {
+  if (state.baseHp <= 0) return;
+
+  if (state.hitStop > 0) {
+    state.hitStop -= dt;
+    return;
+  }
+
+  dt *= state.gameSpeed;
+
+  if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 35);
+  if (state.ultCooldown > 0) {
+    state.ultCooldown = Math.max(0, state.ultCooldown - dt);
+    updateUI();
+  }
+  if (state.comboTimer > 0) {
+    state.comboTimer -= dt;
+    if (state.comboTimer <= 0) {
+      state.combo = 1.0;
+      updateUI();
+    }
+  }
+
+  if (Math.random() < dt * 0.4) {
+    shootingStars.push({ x: Math.random() * W, y: 0, vx: -260, vy: 180, life: 1 });
+  }
+  shootingStars.forEach(s => {
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.life -= dt * 0.8;
+  });
+  shootingStars = shootingStars.filter(s => s.life > 0);
+
+  if (state.waveActive && spawnQueue.length > 0) {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      const next = spawnQueue.shift();
+      enemies.push({
+        ...next,
+        x: pathPoints[0].x,
+        y: pathPoints[0].y,
+        maxHp: next.hp,
+        pathIndex: 1,
+        slowTimer: 0
+      });
+      spawnTimer = next.isBoss ? 1.4 : 0.72;
+    }
+  }
+
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (e.hp <= 0) {
+      const bonus = Math.round(e.reward * state.combo);
+      state.money += bonus;
+      state.combo = Math.min(3.0, +(state.combo + 0.1).toFixed(1));
+      state.comboTimer = 3.5;
+      addFloatingText(e.x, e.y, `+$${bonus}`, '#fde047');
+      spawnParticles(e.x, e.y, e.color, e.isBoss ? 40 : 14);
+      if (e.isBoss) {
+        state.shake = 14;
+        state.hitStop = 0.05;
+        playTone(110, 'sawtooth', 0.35, 0.12, -60);
+      } else {
+        playTone(220, 'square', 0.08, 0.04, -80);
+      }
+      enemies.splice(i, 1);
+      updateUI();
+      continue;
+    }
+
+    if (e.slowTimer > 0) e.slowTimer -= dt;
+    const curSpeed = e.slowTimer > 0 ? e.speed * 0.55 : e.speed;
+    const target = pathPoints[e.pathIndex];
+    if (!target) continue;
+
+    const dx = target.x - e.x;
+    const dy = target.y - e.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < curSpeed * dt) {
+      e.x = target.x;
+      e.y = target.y;
+      e.pathIndex++;
+      if (e.pathIndex >= pathPoints.length) {
+        const dmg = e.isBoss ? 40 : 12;
+        state.baseHp = Math.max(0, state.baseHp - dmg);
+        state.shake = 12;
+        spawnParticles(e.x, e.y, '#f43f5e', 24);
+        playTone(130, 'sawtooth', 0.25, 0.1, -60);
+        enemies.splice(i, 1);
+        updateUI();
+        if (state.baseHp <= 0) {
+          document.getElementById('finalWave').textContent = state.wave;
+          document.getElementById('gameOverScreen').classList.add('visible');
+        }
+      }
+    } else {
+      e.x += (dx / dist) * curSpeed * dt;
+      e.y += (dy / dist) * curSpeed * dt;
+    }
+  }
+
+  if (state.waveActive && spawnQueue.length === 0 && enemies.length === 0) {
+    state.waveActive = false;
+    const clearBonus = 40 + state.wave * 15;
+    state.money += clearBonus;
+    addFloatingText(W / 2, H / 2, `Волна пройдена! +$${clearBonus}`, '#38bdf8');
+    playTone(580, 'triangle', 0.28, 0.09, 260);
+    updateUI();
+  }
+
+  for (const t of turrets) {
+    if (t.cooldown > 0) t.cooldown -= dt;
+    let target = null;
+    let bestProgress = -1;
+    for (const e of enemies) {
+      if (Math.hypot(e.x - t.x, e.y - t.y) <= t.range && e.pathIndex > bestProgress) {
+        bestProgress = e.pathIndex;
+        target = e;
+      }
+    }
+    if (target) {
+      t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+      if (t.cooldown <= 0) {
+        t.cooldown = t.fireRate;
+        projectiles.push({
+          x: t.x + Math.cos(t.angle) * 18,
+          y: t.y + Math.sin(t.angle) * 18,
+          target,
+          speed: t.projSpeed,
+          damage: t.damage,
+          color: t.color,
+          splash: t.splash,
+          slow: t.slow
+        });
+        playTone(t.id === 'railgun' ? 760 : 540, 'sine', 0.05, 0.03, -200);
+      }
+    }
+  }
+
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    if (!enemies.includes(p.target)) {
+      projectiles.splice(i, 1);
+      continue;
+    }
+    const dx = p.target.x - p.x;
+    const dy = p.target.y - p.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < p.speed * dt + 8) {
+      if (p.splash > 0) {
+        spawnParticles(p.x, p.y, p.color, 16);
+        for (const e of enemies) {
+          if (Math.hypot(e.x - p.x, e.y - p.y) <= p.splash) {
+            damageEnemy(e, p.damage, p.color);
+            if (p.slow > 0) e.slowTimer = 2.2;
+          }
+        }
+      } else {
+        damageEnemy(p.target, p.damage, p.color);
+        if (p.slow > 0) p.target.slowTimer = 2.2;
+        spawnParticles(p.x, p.y, p.color, 6);
+      }
+      projectiles.splice(i, 1);
+    } else {
+      p.x += (dx / dist) * p.speed * dt;
+      p.y += (dy / dist) * p.speed * dt;
+    }
+  }
+
+  particles.forEach(pt => {
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= pt.decay * dt;
+  });
+  particles = particles.filter(pt => pt.life > 0);
+
+  floatingTexts.forEach(ft => {
+    ft.y -= 32 * dt;
+    ft.life -= dt * 1.1;
+  });
+  floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+}
+
+function draw() {
+  ctx.save();
+  if (state.shake > 0) {
+    ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+  }
+
+  const bg = ctx.createRadialGradient(W * 0.5, H * 0.5, 50, W * 0.5, H * 0.5, W * 0.8);
+  bg.addColorStop(0, '#0f172a');
+  bg.addColorStop(0.5, '#070b19');
+  bg.addColorStop(1, '#03050c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const neb1 = ctx.createRadialGradient(W * 0.25, H * 0.3, 10, W * 0.25, H * 0.3, 280);
+  neb1.addColorStop(0, 'rgba(56, 189, 248, 0.09)');
+  neb1.addColorStop(1, 'transparent');
+  ctx.fillStyle = neb1;
+  ctx.fillRect(0, 0, W, H);
+
+  const neb2 = ctx.createRadialGradient(W * 0.75, H * 0.65, 10, W * 0.75, H * 0.65, 320);
+  neb2.addColorStop(0, 'rgba(168, 85, 247, 0.09)');
+  neb2.addColorStop(1, 'transparent');
+  ctx.fillStyle = neb2;
+  ctx.fillRect(0, 0, W, H);
+
+  stars.forEach(s => {
+    ctx.fillStyle = `rgba(255,255,255,${s.alpha})`;
+    ctx.beginPath();
+    ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  shootingStars.forEach(s => {
+    ctx.strokeStyle = `rgba(125, 211, 252, ${s.life})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y);
+    ctx.lineTo(s.x - s.vx * 0.08, s.y - s.vy * 0.08);
+    ctx.stroke();
+  });
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(30, 41, 59, 0.85)';
+  ctx.lineWidth = 44;
+  ctx.beginPath();
+  pathPoints.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 10]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const base = pathPoints[pathPoints.length - 1];
+  ctx.save();
+  ctx.translate(base.x, base.y);
+  ctx.shadowColor = '#38bdf8';
+  ctx.shadowBlur = 25;
+  ctx.fillStyle = '#0284c7';
+  ctx.beginPath();
+  ctx.arc(0, 0, 28 + state.baseLevel * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#bae6fd';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`БАЗА`, 0, 4);
+  ctx.restore();
+
+  if (state.buildModeTurret) {
+    const bp = state.buildModeTurret;
+    const valid = canPlaceAt(state.mouseX, state.mouseY);
+    ctx.beginPath();
+    ctx.arc(state.mouseX, state.mouseY, bp.range, 0, Math.PI * 2);
+    ctx.fillStyle = valid ? 'rgba(56, 189, 248, 0.12)' : 'rgba(244, 63, 94, 0.15)';
+    ctx.fill();
+    ctx.strokeStyle = valid ? '#38bdf8' : '#f43f5e';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(state.mouseX, state.mouseY, 18, 0, Math.PI * 2);
+    ctx.fillStyle = valid ? bp.color : '#f43f5e';
+    ctx.fill();
+  }
+
+  for (const t of turrets) {
+    if (state.selectedPlacedTurret === t) {
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.range, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(168, 85, 247, 0.12)';
+      ctx.fill();
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(t.x, t.y);
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(0, 0, 19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = t.color;
+    ctx.lineWidth = 2 + Math.min(3, t.level * 0.5);
+    ctx.stroke();
+
+    ctx.rotate(t.angle);
+    ctx.shadowColor = t.color;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = t.color;
+    ctx.fillRect(0, -4 - Math.min(3, t.level * 0.4), 22 + t.level, 8 + Math.min(6, t.level * 0.8));
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`★${t.level}`, t.x, t.y + 30);
+  }
+
+  for (const e of enemies) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.shadowColor = e.color;
+    ctx.shadowBlur = e.isBoss ? 22 : 10;
+    ctx.fillStyle = e.slowTimer > 0 ? '#2dd4bf' : e.color;
+    ctx.beginPath();
+    if (e.isBoss) {
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3;
+        k === 0 ? ctx.moveTo(Math.cos(a) * e.radius, Math.sin(a) * e.radius)
+                : ctx.lineTo(Math.cos(a) * e.radius, Math.sin(a) * e.radius);
+      }
+      ctx.closePath();
+    } else {
+      ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    if (e.shield > 0) {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.radius + 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const bw = e.radius * 2.2;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(-bw / 2, -e.radius - 11, bw, 5);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(-bw / 2, -e.radius - 11, bw * Math.max(0, e.hp / e.maxHp), 5);
+    ctx.restore();
+  }
+
+  for (const p of projectiles) {
+    ctx.save();
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  for (const pt of particles) {
+    ctx.globalAlpha = Math.max(0, pt.life);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  for (const ft of floatingTexts) {
+    ctx.globalAlpha = Math.max(0, ft.life);
+    ctx.fillStyle = ft.color;
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function updateUI() {
+  document.getElementById('moneyVal').textContent = state.money;
+  document.getElementById('baseHp').textContent = state.baseHp;
+  document.getElementById('baseMaxHp').textContent = state.baseMaxHp;
+  document.getElementById('baseLvl').textContent = state.baseLevel;
+  document.getElementById('waveNum').textContent = state.wave;
+  document.getElementById('comboNum').textContent = `x${state.combo.toFixed(1)}`;
+
+  const btnBase = document.getElementById('btnBaseUpgrade');
+  btnBase.textContent = `⬆️ База ($${state.baseUpgradeCost})`;
+  btnBase.disabled = state.money < state.baseUpgradeCost;
+
+  const btnWave = document.getElementById('btnNextWave');
+  btnWave.disabled = state.waveActive;
+  btnWave.textContent = state.waveActive ? `⚔️ Волна ${state.wave}...` : `🚀 Волна ${state.wave + 1}`;
+
+  const btnUlt = document.getElementById('btnUlt');
+  if (state.ultCooldown > 0) {
+    btnUlt.disabled = true;
+    btnUlt.textContent = `☄️ Зарядка (${Math.ceil(state.ultCooldown)}с)`;
+  } else {
+    btnUlt.disabled = false;
+    btnUlt.textContent = `☄️ Орбитальный удар (Готово)`;
+  }
+
+  const sel = state.selectedShopTurret;
+  const btnBuild = document.getElementById('btnConfirmBuild');
+  if (sel) {
+    document.getElementById('shopSelectedInfo').innerHTML =
+      `<strong>${sel.name}</strong> — Урон: ${sel.damage} | Радиус: ${sel.range} | Цена: 💎${sel.cost}`;
+    btnBuild.disabled = state.money < sel.cost;
+  }
+
+  document.getElementById('buildHint').classList.toggle('visible', !!state.buildModeTurret);
+
+  const pt = state.selectedPlacedTurret;
+  if (pt) {
+    document.getElementById('selName').textContent = pt.name;
+    document.getElementById('selLvl').textContent = pt.level;
+    document.getElementById('selDmg').textContent = pt.damage;
+    document.getElementById('selRange').textContent = pt.range;
+    document.getElementById('selRate').textContent = `${(1 / pt.fireRate).toFixed(1)} выстр/с`;
+    const btnUpg = document.getElementById('btnUpgradeTurret');
+    btnUpg.textContent = `⬆️ Улучшить ($${pt.upgradeCost})`;
+    btnUpg.disabled = state.money < pt.upgradeCost;
+    document.getElementById('btnSellTurret').textContent = `💰 Продать (+$${Math.round(pt.totalInvested * 0.7)})`;
+  }
+}
+
+function resetGame() {
+  state = {
+    money: 250, baseHp: 100, baseMaxHp: 100, baseLevel: 1, baseUpgradeCost: 120,
+    wave: 0, waveActive: false, gameSpeed: 1, combo: 1.0, comboTimer: 0,
+    ultCooldown: 0, ultMaxCooldown: 25, shake: 0, hitStop: 0,
+    shopOpen: false, selectedShopTurret: TURRET_TYPES[0], buildModeTurret: null,
+    selectedPlacedTurret: null, mouseX: 0, mouseY: 0
+  };
+  turrets = [];
+  enemies = [];
+  projectiles = [];
+  particles = [];
+  floatingTexts = [];
+  spawnQueue = [];
+  document.getElementById('gameOverScreen').classList.remove('visible');
+  closeUpgradePanel();
+  initShopUI();
+  updateUI();
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+initShopUI();
+updateUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
