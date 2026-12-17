@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Космическая Тапалка — Ракета</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #ffffff;
+      background-color: #050510;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Верхняя панель со счётчиком звёзд по центру */
+    .top-hud {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .star-counter {
+      background: rgba(15, 23, 42, 0.75);
+      border: 2px solid rgba(250, 204, 21, 0.6);
+      border-radius: 30px;
+      padding: 10px 28px;
+      font-size: 28px;
+      font-weight: bold;
+      color: #facc15;
+      box-shadow: 0 0 20px rgba(250, 204, 21, 0.3);
+      backdrop-filter: blur(6px);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .level-info {
+      margin-top: 10px;
+      font-size: 16px;
+      color: #e2e8f0;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .progress-bar-bg {
+      width: 220px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      margin: 6px auto 0;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      transition: width 0.2s ease;
+    }
+
+    /* Нижняя панель прокачки ракеты */
+    .shop-panel {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 14px 18px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(8px);
+      z-index: 10;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 95vw;
+    }
+
+    .upgrade-btn {
+      background: linear-gradient(145deg, #1e293b, #0f172a);
+      border: 1px solid #334155;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+      min-width: 170px;
+    }
+
+    .upgrade-btn:hover:not(:disabled) {
+      border-color: #38bdf8;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);
+    }
+
+    .upgrade-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .upgrade-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .upg-title {
+      font-weight: bold;
+      font-size: 14px;
+      color: #f8fafc;
+      margin-bottom: 4px;
+    }
+
+    .upg-desc {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+
+    .upg-cost {
+      font-size: 13px;
+      font-weight: bold;
+      color: #facc15;
+    }
+
+    .hint {
+      position: absolute;
+      top: 125px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.6);
+      pointer-events: none;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 0.9; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Счётчик звёзд по центру сверху -->
+  <div class="top-hud">
+    <div class="star-counter">
+      <span>⭐</span>
+      <span id="stars-display">0</span>
+    </div>
+    <div class="level-info">
+      Уровень <span id="level-display">1</span> • <span id="zone-name">Орбита Земли</span>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="level-progress"></div>
+    </div>
+  </div>
+
+  <div class="hint" id="hint-text">Нажимай на ракету!</div>
+
+  <!-- Магазин прокачки -->
+  <div class="shop-panel">
+    <button class="upgrade-btn" id="btn-click" onclick="buyUpgrade('click')">
+      <div class="upg-title">🚀 Усилитель тапа (Ур. <span id="lvl-click">1</span>)</div>
+      <div class="upg-desc">+1 звезда за клик</div>
+      <div class="upg-cost">Цена: <span id="cost-click">15</span> ⭐</div>
+    </button>
+
+    <button class="upgrade-btn" id="btn-engine" onclick="buyUpgrade('engine')">
+      <div class="upg-title">🔥 Плазменный двигатель (Ур. <span id="lvl-engine">1</span>)</div>
+      <div class="upg-desc">Увеличивает скорость и вид ракеты</div>
+      <div class="upg-cost">Цена: <span id="cost-engine">30</span> ⭐</div>
+    </button>
+
+    <button class="upgrade-btn" id="btn-drone" onclick="buyUpgrade('drone')">
+      <div class="upg-title">🛸 Дрон-сборщик (Ур. <span id="lvl-drone">0</span>)</div>
+      <div class="upg-desc">+2 звезды в секунду</div>
+      <div class="upg-cost">Цена: <span id="cost-drone">50</span> ⭐</div>
+    </button>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Игровое состояние
+    const state = {
+      stars: 0,
+      taps: 0,
+      level: 1,
+      starsPerClick: 1,
+      autoStarsPerSec: 0,
+      clickLevel: 1,
+      engineLevel: 1,
+      droneLevel: 0,
+      costs: {
+        click: 15,
+        engine: 30,
+        drone: 50
+      }
+    };
+
+    // Темы уровней (меняются каждые 10 тапов)
+    const levelThemes = [
+      { name: "Орбита Земли", top: "#020617", bottom: "#1e3a8a", starColor: "#ffffff" },
+      { name: "Пояс Астероидов", top: "#090d16", bottom: "#312e81", starColor: "#bae6fd" },
+      { name: "Туманность Ориона", top: "#1e1b4b", bottom: "#701a75", starColor: "#f5d0fe" },
+      { name: "Красный Гигант", top: "#2a0a0a", bottom: "#9a3412", starColor: "#fed7aa" },
+      { name: "Изумрудный Квазар", top: "#022c22", bottom: "#065f46", starColor: "#a7f3d0" },
+      { name: "Золотая Галактика", top: "#1c1917", bottom: "#854d0e", starColor: "#fef08a" },
+      { name: "Край Вселенной", top: "#000000", bottom: "#3b0764", starColor: "#e9d5ff" }
+    ];
+
+    // Объект ракеты
+    const rocket = {
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      width: 70,
+      height: 130,
+      scale: 1,
+      targetScale: 1,
+      shake: 0
+    };
+
+    // Фоновые звёзды и эффекты
+    const bgStars = Array.from({ length: 120 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      size: Math.random() * 2.5 + 0.5,
+      speed: Math.random() * 2 + 0.5
+    }));
+
+    const floatingTexts = [];
+    const particles = [];
+
+    // Проверка попадания клика по ракете
+    function isPointInRocket(px, py) {
+      const rx = canvas.width / 2;
+      const ry = canvas.height / 2 - 20;
+      const hitRadiusX = (rocket.width * rocket.scale) * 0.75;
+      const hitRadiusY = (rocket.height * rocket.scale) * 0.65;
+
+      const dx = (px - rx) / hitRadiusX;
+      const dy = (py - ry) / hitRadiusY;
+      return (dx * dx + dy * dy) <= 1;
+    }
+
+    // Обработка нажатия на экран
+    function handleTap(clientX, clientY) {
+      if (!isPointInRocket(clientX, clientY)) return;
+
+      document.getElementById('hint-text').style.display = 'none';
+
+      // Начисление звёзд и прогресса
+      state.stars += state.starsPerClick;
+      state.taps += 1;
+
+      // Каждые 10 тапов новый уровень
+      const newLevel = Math.floor(state.taps / 10) + 1;
+      if (newLevel > state.level) {
+        state.level = newLevel;
+        spawnLevelUpEffect();
+      }
+
+      // Анимация сжатия/отдачи ракеты
+      rocket.scale = 0.88;
+      rocket.shake = 6;
+
+      // Всплывающий текст +звёзды
+      floatingTexts.push({
+        x: clientX + (Math.random() * 30 - 15),
+        y: clientY - 20,
+        text: `+${state.starsPerClick} ⭐`,
+        alpha: 1,
+        vy: -2
+      });
+
+      // Искры от клика
+      for (let i = 0; i < 8; i++) {
+        particles.push({
+          x: clientX,
+          y: clientY,
+          vx: (Math.random() - 0.5) * 6,
+          vy: (Math.random() - 0.5) * 6,
+          life: 1,
+          color: '#facc15'
+        });
+      }
+
+      updateUI();
+    }
+
+    canvas.addEventListener('mousedown', (e) => handleTap(e.clientX, e.clientY));
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      for (let i = 0; i < e.touches.length; i++) {
+        handleTap(e.touches[i].clientX, e.touches[i].clientY);
+      }
+    }, { passive: false });
+
+    // Эффект при повышении уровня
+    function spawnLevelUpEffect() {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2 - 20;
+      floatingTexts.push({
+        x: cx,
+        y: cy - 90,
+        text: `УРОВЕНЬ ${state.level}!`,
+        alpha: 1,
+        vy: -1.5,
+        isLevelUp: true
+      });
+
+      for (let i = 0; i < 30; i++) {
+        const angle = (Math.PI * 2 * i) / 30;
+        const speed = Math.random() * 5 + 2;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 1.2,
+          color: '#38bdf8'
+        });
+      }
+    }
+
+    // Покупка улучшений
+    function buyUpgrade(type) {
+      const cost = state.costs[type];
+      if (state.stars < cost) return;
+
+      state.stars -= cost;
+
+      if (type === 'click') {
+        state.clickLevel++;
+        state.starsPerClick += 1;
+        state.costs.click = Math.floor(state.costs.click * 1.6);
+      } else if (type === 'engine') {
+        state.engineLevel++;
+        state.costs.engine = Math.floor(state.costs.engine * 1.8);
+      } else if (type === 'drone') {
+        state.droneLevel++;
+        state.autoStarsPerSec += 2;
+        state.costs.drone = Math.floor(state.costs.drone * 1.7);
+      }
+
+      updateUI();
+    }
+
+    // Пассивный доход от дронов
+    setInterval(() => {
+      if (state.autoStarsPerSec > 0) {
+        state.stars += state.autoStarsPerSec;
+        updateUI();
+      }
+    }, 1000);
+
+    // Обновление интерфейса
+    function updateUI() {
+      document.getElementById('stars-display').textContent = Math.floor(state.stars);
+      document.getElementById('level-display').textContent = state.level;
+
+      const theme = levelThemes[(state.level - 1) % levelThemes.length];
+      document.getElementById('zone-name').textContent = theme.name;
+
+      const progress = (state.taps % 10) * 10;
+      document.getElementById('level-progress').style.width = `${progress}%`;
+
+      // Кнопки магазина
+      document.getElementById('lvl-click').textContent = state.clickLevel;
+      document.getElementById('cost-click').textContent = state.costs.click;
+      document.getElementById('btn-click').disabled = state.stars < state.costs.click;
+
+      document.getElementById('lvl-engine').textContent = state.engineLevel;
+      document.getElementById('cost-engine').textContent = state.costs.engine;
+      document.getElementById('btn-engine').disabled = state.stars < state.costs.engine;
+
+      document.getElementById('lvl-drone').textContent = state.droneLevel;
+      document.getElementById('cost-drone').textContent = state.costs.drone;
+      document.getElementById('btn-drone').disabled = state.stars < state.costs.drone;
+    }
+
+    // Отрисовка ракеты
+    function drawRocket(cx, cy) {
+      ctx.save();
+      const shakeX = rocket.shake > 0 ? (Math.random() - 0.5) * rocket.shake : 0;
+      const shakeY = rocket.shake > 0 ? (Math.random() - 0.5) * rocket.shake : 0;
+      if (rocket.shake > 0) rocket.shake *= 0.85;
+
+      rocket.scale += (rocket.targetScale - rocket.scale) * 0.15;
+
+      ctx.translate(cx + shakeX, cy + shakeY);
+      ctx.scale(rocket.scale, rocket.scale);
+
+      // Пламя из сопла (зависит от уровня двигателя)
+      const flameHeight = 40 + state.engineLevel * 12 + Math.random() * 18;
+      const flameGradient = ctx.createLinearGradient(0, 50, 0, 50 + flameHeight);
+      if (state.engineLevel >= 3) {
+        flameGradient.addColorStop(0, '#ffffff');
+        flameGradient.addColorStop(0.4, '#38bdf8');
+        flameGradient.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      } else {
+        flameGradient.addColorStop(0, '#fef08a');
+        flameGradient.addColorStop(0.5, '#f97316');
+        flameGradient.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(-18, 50);
+      ctx.lineTo(0, 50 + flameHeight);
+      ctx.lineTo(18, 50);
+      ctx.closePath();
+      ctx.fillStyle = flameGradient;
+      ctx.fill();
+
+      // Боковые ускорители (появляются со 2 уровня двигателя)
+      if (state.engineLevel >= 2) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-38, 10, 12, 42);
+        ctx.fillRect(26, 10, 12, 42);
+
+        // Носики ускорителей
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(-38, 10);
+        ctx.lineTo(-32, -5);
+        ctx.lineTo(-26, 10);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(26, 10);
+        ctx.lineTo(32, -5);
+        ctx.lineTo(38, 10);
+        ctx.fill();
+      }
+
+      // Крылья (стабилизаторы)
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(-25, 20);
+      ctx.lineTo(-48, 58);
+      ctx.lineTo(-20, 50);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(25, 20);
+      ctx.lineTo(48, 58);
+      ctx.lineTo(20, 50);
+      ctx.closePath();
+      ctx.fill();
+
+      // Основной корпус ракеты
+      const bodyGrad = ctx.createLinearGradient(-30, 0, 30, 0);
+      bodyGrad.addColorStop(0, '#e2e8f0');
+      bodyGrad.addColorStop(0.5, '#ffffff');
+      bodyGrad.addColorStop(1, '#94a3b8');
+
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, -75);
+      ctx.quadraticCurveTo(32, -20, 26, 52);
+      ctx.lineTo(-26, 52);
+      ctx.quadraticCurveTo(-32, -20, 0, -75);
+      ctx.closePath();
+      ctx.fill();
+
+      // Красный носовой обтекатель
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(0, -75);
+      ctx.quadraticCurveTo(16, -48, 19, -35);
+      ctx.lineTo(-19, -35);
+      ctx.quadraticCurveTo(-16, -48, 0, -75);
+      ctx.closePath();
+      ctx.fill();
+
+      // Иллюминатор
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(0, -8, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(0, -8, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Блик на стекле иллюминатора
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.beginPath();
+      ctx.arc(-4, -12, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Дроны-сборщики вокруг ракеты
+      for (let i = 0; i < Math.min(state.droneLevel, 6); i++) {
+        const angle = (Date.now() * 0.002) + (i * (Math.PI * 2 / Math.min(state.droneLevel, 6)));
+        const dx = Math.cos(angle) * 85;
+        const dy = Math.sin(angle) * 35;
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(dx, dy, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    // Главный игровой цикл
+    function loop() {
+      const theme = levelThemes[(state.level - 1) % levelThemes.length];
+
+      // Фон уровня (градиент)
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      bgGrad.addColorStop(0, theme.top);
+      bgGrad.addColorStop(1, theme.bottom);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Движущиеся звёзды на фоне (ускоряются с уровнем двигателя)
+      const speedMult = 1 + (state.engineLevel - 1) * 0.6;
+      ctx.fillStyle = theme.starColor;
+      bgStars.forEach(star => {
+        star.y += star.speed * speedMult;
+        if (star.y > canvas.height) {
+          star.y = 0;
+          star.x = Math.random() * canvas.width;
+        }
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Рисуем ракету по центру
+      drawRocket(canvas.width / 2, canvas.height / 2 - 20);
+
+      // Частицы
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.03;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Всплывающий текст
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy;
+        ft.alpha -= 0.02;
+        if (ft.alpha <= 0) {
+          floatingTexts.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = ft.isLevelUp ? 'bold 26px sans-serif' : 'bold 20px sans-serif';
+        ctx.fillStyle = ft.isLevelUp ? '#38bdf8' : '#facc15';
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+
+      requestAnimationFrame(loop);
+    }
+
+    updateUI();
+    loop();
+  </script>
+</body>
+</html>
