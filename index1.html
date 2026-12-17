@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STEAM ULTIMATE — Space Library Launcher</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Motiva Sans", "Segoe UI", system-ui, -apple-system, sans-serif; user-select: none; }
+        :root { --bg-dark:#0e131a; --bg-panel:#171d25; --bg-card:rgba(24,32,44,0.72); --steam-blue:#66c0f4; --steam-bright:#1a9fff; --steam-green:#75b022; --steam-green-hover:#8ed629; --text-main:#e5eef5; --text-muted:#8f98a0; }
+        body { background: var(--bg-dark); color: var(--text-main); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+        #space-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0.55; }
+        .steam-topbar { height: 48px; background: linear-gradient(180deg,#171a21 0%,#13171e 100%); border-bottom: 1px solid rgba(102,192,244,0.15); display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 13px; z-index: 15; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+        .topbar-left { display: flex; align-items: center; gap: 28px; }
+        .steam-logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 16px; letter-spacing: 2px; color: #fff; text-shadow: 0 0 14px rgba(102,192,244,0.55); }
+        .steam-logo-icon { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 30% 30%,#2a475e,#0f1722); border: 2px solid var(--steam-blue); box-shadow: 0 0 12px rgba(102,192,244,0.5); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .top-nav { display: flex; gap: 22px; }
+        .top-nav span { color: #9ba5b0; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; font-size: 12.5px; cursor: pointer; transition: color 0.2s; position: relative; padding: 14px 0; }
+        .top-nav span:hover { color: #dce6ef; }
+        .top-nav span.active { color: var(--steam-bright); text-shadow: 0 0 10px rgba(26,159,255,0.4); }
+        .top-nav span.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 3px; background: var(--steam-bright); box-shadow: 0 0 8px var(--steam-bright); border-radius: 2px; }
+        .topbar-right { display: flex; align-items: center; gap: 12px; }
+        .sound-toggle-btn { background: rgba(34,43,53,0.85); border: 1px solid #38495c; color: var(--steam-blue); padding: 5px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+        .sound-toggle-btn:hover { border-color: var(--steam-blue); background: #2b3847; }
+        .user-badge { background: linear-gradient(90deg,rgba(34,43,53,0.9),rgba(24,34,46,0.9)); border: 1px solid #3d5269; padding: 4px 12px 4px 5px; border-radius: 4px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--steam-blue); box-shadow: inset 0 0 10px rgba(102,192,244,0.1); cursor: pointer; transition: all 0.2s; }
+        .user-badge:hover { border-color: var(--steam-blue); background: linear-gradient(90deg,rgba(44,58,74,0.95),rgba(30,44,60,0.95)); box-shadow: inset 0 0 10px rgba(102,192,244,0.25),0 0 12px rgba(102,192,244,0.25); }
+        .user-avatar-mini { width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 30% 30%,#2a475e,#0f1722); border: 1px solid var(--steam-blue); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .online-indicator { width: 8px; height: 8px; background: #57cbde; border-radius: 50%; box-shadow: 0 0 8px #57cbde; animation: pulseDot 2s infinite; }
+        @keyframes pulseDot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.3); opacity: 0.7; } }
+        .steam-workspace { flex: 1; display: flex; overflow: hidden; position: relative; z-index: 2; }
+        .view { flex: 1; display: flex; overflow: hidden; }
+        .view.hidden { display: none; }
+        #view-store, #view-community, #view-workshop { flex-direction: column; overflow-y: auto; }
+        #view-store::-webkit-scrollbar, #view-community::-webkit-scrollbar, #view-workshop::-webkit-scrollbar { width: 10px; }
+        #view-store::-webkit-scrollbar-track, #view-community::-webkit-scrollbar-track, #view-workshop::-webkit-scrollbar-track { background: #0e131a; }
+        #view-store::-webkit-scrollbar-thumb, #view-community::-webkit-scrollbar-thumb, #view-workshop::-webkit-scrollbar-thumb { background: #2e3c4e; border-radius: 5px; }
+        .library-sidebar { width: 285px; background: rgba(20,26,35,0.88); backdrop-filter: blur(14px); border-right: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; justify-content: space-between; }
+        .sidebar-header { padding: 13px 16px; background: rgba(28,36,48,0.9); border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; color: #a3b1bf; text-transform: uppercase; letter-spacing: 1px; }
+        .search-box { padding: 12px 14px; }
+        .search-input { width: 100%; background: #141922; border: 1px solid #2e3a4a; border-radius: 4px; padding: 7px 11px; color: #e5eef5; font-size: 12.5px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+        .search-input:focus { border-color: var(--steam-blue); box-shadow: 0 0 10px rgba(102,192,244,0.25); }
+        .category-title { padding: 8px 16px 6px; font-size: 11px; font-weight: 800; color: var(--steam-blue); text-transform: uppercase; letter-spacing: 1px; }
+        .game-list { display: flex; flex-direction: column; padding: 4px 8px; gap: 4px; }
+        .game-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 5px; cursor: pointer; font-size: 13.5px; color: #b8c2cc; transition: all 0.2s ease; border: 1px solid transparent; }
+        .game-row:hover { background: rgba(50,67,87,0.45); color: #fff; transform: translateX(3px); }
+        .game-row.selected { background: linear-gradient(90deg,rgba(46,72,102,0.85) 0%,rgba(30,46,66,0.65) 100%); color: #fff; font-weight: 700; border-color: rgba(102,192,244,0.4); box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+        .game-row-left { display: flex; align-items: center; gap: 10px; }
+        .game-mini-icon { width: 26px; height: 26px; border-radius: 4px; background: linear-gradient(135deg,#2a475e,#162433); border: 1px solid rgba(102,192,244,0.3); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .row-badge { font-size: 10px; padding: 2px 6px; border-radius: 3px; background: rgba(164,208,7,0.15); color: #a4d007; font-weight: 700; }
+        .local-files-panel { padding: 14px; background: rgba(14,18,25,0.92); border-top: 1px solid rgba(102,192,244,0.12); font-size: 11px; color: #8f98a0; }
+        .local-files-title { font-weight: 800; color: var(--steam-blue); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.6px; }
+        .file-bind-btn { display: flex; justify-content: space-between; align-items: center; width: 100%; background: #1d2633; border: 1px solid #324154; color: #d0dce6; padding: 7px 10px; border-radius: 4px; margin-top: 6px; cursor: pointer; font-size: 11.5px; transition: all 0.2s; }
+        .file-bind-btn:hover { background: #283648; border-color: var(--steam-blue); color: #fff; }
+        .game-detail-view { flex: 1; display: flex; flex-direction: column; overflow-y: auto; background: linear-gradient(180deg,rgba(22,33,48,0.72) 0%,rgba(15,20,28,0.92) 70%); }
+        .game-hero-banner { min-height: 270px; position: relative; display: flex; align-items: flex-end; justify-content: space-between; padding: 32px 40px; background: radial-gradient(circle at 75% 30%,#2a475e 0%,#101722 85%); border-bottom: 1px solid rgba(102,192,244,0.15); overflow: hidden; transition: background 0.5s ease; }
+        .banner-glow { position: absolute; width: 420px; height: 420px; right: 40px; top: -80px; border-radius: 50%; background: radial-gradient(circle,rgba(102,192,244,0.22) 0%,transparent 70%); pointer-events: none; animation: floatGlow 6s ease-in-out infinite; }
+        @keyframes floatGlow { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(15px) scale(1.08); } }
+        .banner-bg-emoji { position: absolute; right: 75px; top: 25px; font-size: 165px; opacity: 0.22; pointer-events: none; filter: drop-shadow(0 0 35px rgba(102,192,244,0.75)); animation: floatIcon 4.5s ease-in-out infinite; }
+        @keyframes floatIcon { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-12px) rotate(4deg); } }
+        .hero-title-block { position: relative; z-index: 2; max-width: 650px; }
+        .hero-tags { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .hero-tag { background: rgba(102,192,244,0.16); border: 1px solid rgba(102,192,244,0.35); color: var(--steam-blue); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; padding: 4px 10px; border-radius: 3px; }
+        .hero-game-name { font-size: 42px; font-weight: 900; color: #fff; letter-spacing: 0.5px; text-shadow: 0 4px 20px rgba(0,0,0,0.9); margin-bottom: 8px; }
+        .hero-tagline { font-size: 14px; color: #b8c7d4; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+        .action-bar { background: rgba(14,19,27,0.88); backdrop-filter: blur(12px); padding: 18px 40px; display: flex; align-items: center; gap: 32px; border-bottom: 1px solid rgba(255,255,255,0.06); flex-wrap: wrap; }
+        .steam-play-btn { background: linear-gradient(90deg,#75b022 0%,#588a1b 100%); border: 1px solid #96d936; border-radius: 4px; color: #fff; font-size: 18px; font-weight: 800; letter-spacing: 1.5px; padding: 14px 42px; cursor: pointer; display: flex; align-items: center; gap: 12px; box-shadow: 0 0 22px rgba(117,176,34,0.45),inset 0 1px 0 rgba(255,255,255,0.3); transition: all 0.2s ease; }
+        .steam-play-btn:hover:not(:disabled) { background: linear-gradient(90deg,#8ed629 0%,#6aa621 100%); box-shadow: 0 0 30px rgba(142,214,41,0.75); transform: translateY(-1px) scale(1.02); }
+        .steam-play-btn:disabled { background: linear-gradient(90deg,#1a9fff 0%,#0066cc 100%); border-color: #66c0f4; box-shadow: 0 0 22px rgba(26,159,255,0.5); cursor: wait; }
+        .steam-stats { display: flex; gap: 28px; flex-wrap: wrap; }
+        .stat-item { display: flex; flex-direction: column; }
+        .stat-label { font-size: 11px; text-transform: uppercase; color: #8f98a0; font-weight: 700; letter-spacing: 0.6px; }
+        .stat-value { font-size: 13.5px; font-weight: 600; color: #dce6ef; margin-top: 3px; }
+        .game-body-content { padding: 28px 40px; display: grid; grid-template-columns: 1.8fr 1.2fr; gap: 24px; max-width: 1250px; }
+        .steam-panel { background: var(--bg-card); backdrop-filter: blur(10px); border: 1px solid rgba(102,192,244,0.14); border-radius: 6px; padding: 20px 22px; box-shadow: 0 8px 28px rgba(0,0,0,0.35); }
+        .panel-heading { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--steam-blue); margin-bottom: 14px; border-bottom: 1px solid rgba(102,192,244,0.18); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .game-description-text { font-size: 14px; line-height: 1.65; color: #b8c4d0; }
+        .feature-list { list-style: none; margin-top: 16px; display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
+        .feature-list li { background: rgba(15,22,32,0.65); padding: 9px 12px; border-radius: 4px; border-left: 3px solid var(--steam-blue); color: #d6e2ed; }
+        .achievements-grid { display: flex; flex-direction: column; gap: 10px; }
+        .ach-card { display: flex; align-items: center; gap: 12px; background: rgba(14,19,27,0.75); border: 1px solid rgba(255,255,255,0.06); padding: 9px 12px; border-radius: 4px; }
+        .ach-icon { width: 38px; height: 38px; border-radius: 4px; background: linear-gradient(135deg,#2a475e,#172331); border: 1px solid var(--steam-blue); display: flex; align-items: center; justify-content: center; font-size: 19px; }
+        .ach-title { font-size: 13px; font-weight: 700; color: #fff; }
+        .ach-desc { font-size: 11.5px; color: #8f98a0; }
+        .store-header { padding: 26px 36px 18px; background: linear-gradient(180deg,rgba(31,51,76,0.85) 0%,rgba(15,20,28,0) 100%); border-bottom: 1px solid rgba(102,192,244,0.1); }
+        .store-header-title { font-size: 26px; font-weight: 900; color: #fff; letter-spacing: 0.5px; text-shadow: 0 0 18px rgba(102,192,244,0.35); }
+        .store-header-sub { font-size: 13px; color: #9ba7b4; margin-top: 5px; }
+        .store-featured { margin: 22px 32px 8px; background: radial-gradient(circle at 80% 30%,rgba(42,71,94,0.85),rgba(16,23,34,0.95)); border: 1px solid rgba(102,192,244,0.25); border-radius: 8px; padding: 26px 30px; display: flex; justify-content: space-between; align-items: center; gap: 24px; position: relative; overflow: hidden; box-shadow: 0 10px 32px rgba(0,0,0,0.45); }
+        .store-featured-emoji { position: absolute; right: 40px; top: 5px; font-size: 130px; opacity: 0.25; filter: drop-shadow(0 0 30px rgba(102,192,244,0.8)); animation: floatIcon 5s ease-in-out infinite; }
+        .store-featured-left { position: relative; z-index: 2; max-width: 600px; }
+        .store-featured-badge { display: inline-block; background: var(--steam-bright); color: #07121d; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.2px; padding: 4px 10px; border-radius: 3px; margin-bottom: 10px; }
+        .store-featured-title { font-size: 30px; font-weight: 900; color: #fff; margin-bottom: 8px; text-shadow: 0 3px 16px rgba(0,0,0,0.85); }
+        .store-featured-desc { font-size: 13.5px; color: #b8c7d4; line-height: 1.55; margin-bottom: 14px; }
+        .store-featured-price-row { display: flex; align-items: center; gap: 12px; }
+        .store-featured-price { font-size: 22px; font-weight: 900; color: #a4d007; }
+        .store-featured-old { font-size: 14px; color: #8f98a0; text-decoration: line-through; }
+        .store-featured-discount { background: #75b022; color: #fff; font-size: 13px; font-weight: 900; padding: 4px 10px; border-radius: 4px; }
+        .store-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(250px,1fr)); gap: 18px; padding: 18px 32px 36px; }
+        .store-card { background: var(--bg-card); border: 1px solid rgba(102,192,244,0.14); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s; animation: cardIn 0.35s ease both; }
+        @keyframes cardIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        .store-card:hover { transform: translateY(-4px); box-shadow: 0 14px 34px rgba(0,0,0,0.6); border-color: rgba(102,192,244,0.45); }
+        .store-card-banner { height: 120px; display: flex; align-items: center; justify-content: center; font-size: 58px; background: radial-gradient(circle at 30% 30%,#2a475e,#101722); border-bottom: 1px solid rgba(102,192,244,0.12); }
+        .store-card-body { padding: 14px 16px 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+        .store-card-title { font-size: 15px; font-weight: 800; color: #fff; line-height: 1.25; }
+        .store-card-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+        .store-card-tag { font-size: 10px; padding: 2px 7px; border-radius: 3px; background: rgba(102,192,244,0.14); color: var(--steam-blue); font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; }
+        .store-card-rating { font-size: 11.5px; color: #8f98a0; }
+        .store-card-price-row { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 6px; }
+        .store-card-discount { background: #75b022; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 3px; }
+        .store-card-oldprice { font-size: 11px; color: #8f98a0; text-decoration: line-through; }
+        .store-card-price { font-size: 15px; font-weight: 800; color: #fff; margin-left: auto; }
+        .store-buy-btn { background: linear-gradient(90deg,#1a9fff 0%,#0066cc 100%); border: none; color: #fff; padding: 9px 12px; border-radius: 4px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.5px; cursor: pointer; transition: all 0.2s; box-shadow: 0 0 14px rgba(26,159,255,0.3); }
+        .store-buy-btn:hover { background: linear-gradient(90deg,#66c0f4 0%,#1a9fff 100%); box-shadow: 0 0 20px rgba(102,192,244,0.55); }
+        .store-buy-btn.owned { background: linear-gradient(90deg,#75b022 0%,#588a1b 100%); box-shadow: 0 0 14px rgba(117,176,34,0.4); cursor: default; }
+        .community-header { padding: 26px 36px 18px; background: linear-gradient(180deg,rgba(46,35,66,0.85) 0%,rgba(15,20,28,0) 100%); border-bottom: 1px solid rgba(180,102,244,0.12); }
+        .community-header-title { font-size: 26px; font-weight: 900; color: #fff; text-shadow: 0 0 18px rgba(180,102,244,0.35); }
+        .community-header-sub { font-size: 13px; color: #9ba7b4; margin-top: 5px; }
+        .community-feed { padding: 22px 32px 36px; display: flex; flex-direction: column; gap: 16px; max-width: 980px; }
+        .feed-post { background: var(--bg-card); border: 1px solid rgba(180,102,244,0.15); border-radius: 6px; padding: 18px 20px; display: flex; gap: 16px; transition: border-color 0.2s, transform 0.2s; animation: cardIn 0.35s ease both; }
+        .feed-post:hover { border-color: rgba(180,102,244,0.45); transform: translateX(4px); }
+        .feed-avatar { width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; background: radial-gradient(circle at 30% 30%,#3a2a5e,#0f1722); border: 1px solid rgba(180,102,244,0.5); display: flex; align-items: center; justify-content: center; font-size: 24px; }
+        .feed-body { flex: 1; }
+        .feed-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+        .feed-author { font-size: 13.5px; font-weight: 800; color: #d7c2f7; }
+        .feed-time { font-size: 11px; color: #8f98a0; }
+        .feed-title { font-size: 15px; font-weight: 800; color: #fff; margin-bottom: 5px; }
+        .feed-text { font-size: 13px; color: #b8c4d0; line-height: 1.55; margin-bottom: 10px; }
+        .feed-attachment { background: rgba(14,19,27,0.75); border: 1px solid rgba(180,102,244,0.2); border-radius: 5px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+        .feed-attachment-icon { font-size: 28px; }
+        .feed-attachment-text { font-size: 12.5px; color: #c9b8e6; font-weight: 600; }
+        .feed-actions { display: flex; gap: 20px; font-size: 12px; color: #8f98a0; font-weight: 700; }
+        .feed-actions span { cursor: pointer; transition: color 0.2s; }
+        .feed-actions span:hover { color: var(--steam-blue); }
+        .workshop-header { padding: 26px 36px 18px; background: linear-gradient(180deg,rgba(66,48,24,0.85) 0%,rgba(15,20,28,0) 100%); border-bottom: 1px solid rgba(244,180,102,0.12); }
+        .workshop-header-title { font-size: 26px; font-weight: 900; color: #fff; text-shadow: 0 0 18px rgba(244,180,102,0.35); }
+        .workshop-header-sub { font-size: 13px; color: #9ba7b4; margin-top: 5px; }
+        .workshop-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(260px,1fr)); gap: 18px; padding: 22px 32px 36px; }
+        .workshop-card { background: var(--bg-card); border: 1px solid rgba(244,180,102,0.15); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.2s, border-color 0.2s; animation: cardIn 0.35s ease both; }
+        .workshop-card:hover { transform: translateY(-3px); border-color: rgba(244,180,102,0.5); }
+        .workshop-banner { height: 100px; display: flex; align-items: center; justify-content: center; font-size: 46px; background: radial-gradient(circle at 30% 30%,#4a3826,#101722); border-bottom: 1px solid rgba(244,180,102,0.12); }
+        .workshop-body { padding: 12px 15px 15px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+        .workshop-title { font-size: 14.5px; font-weight: 800; color: #fff; }
+        .workshop-game { font-size: 11px; color: #f4b466; font-weight: 700; }
+        .workshop-meta { font-size: 11.5px; color: #8f98a0; display: flex; justify-content: space-between; margin-top: auto; padding-top: 6px; }
+        .workshop-sub-btn { background: rgba(244,180,102,0.15); border: 1px solid rgba(244,180,102,0.45); color: #f4b466; padding: 7px 10px; border-radius: 4px; font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.2s; margin-top: 4px; }
+        .workshop-sub-btn:hover { background: rgba(244,180,102,0.25); }
+        .workshop-sub-btn.subscribed { background: rgba(117,176,34,0.2); border-color: #75b022; color: #a4d007; cursor: default; }
+        #launch-overlay { display: none; position: fixed; inset: 0; background: rgba(7,10,15,0.85); backdrop-filter: blur(8px); z-index: 60; align-items: center; justify-content: center; }
+        .steam-launch-dialog { width: 560px; max-width: 94vw; background: linear-gradient(180deg,#232b36 0%,#171c24 100%); border: 1px solid #45586e; border-radius: 6px; box-shadow: 0 25px 70px rgba(0,0,0,0.9),0 0 30px rgba(26,159,255,0.2); overflow: hidden; }
+        .dialog-header { background: #13171d; padding: 13px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #2c3746; font-size: 13px; font-weight: 700; color: #c7d5e0; }
+        .dialog-body { padding: 24px; }
+        .launching-game-row { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+        .launching-icon { width: 60px; height: 60px; background: radial-gradient(circle,#2a475e,#151c26); border: 1px solid var(--steam-blue); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 32px; box-shadow: 0 0 15px rgba(102,192,244,0.35); }
+        .launching-title { font-size: 19px; font-weight: 800; color: #fff; }
+        .launching-sub { font-size: 13px; color: var(--steam-blue); margin-top: 4px; font-weight: 600; }
+        .progress-wrapper { background: #0e1218; height: 12px; border-radius: 3px; overflow: hidden; border: 1px solid #2e3b4c; margin-bottom: 10px; }
+        .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#1a9fff 0%,#66c0f4 50%,#a4d007 100%); box-shadow: 0 0 12px rgba(102,192,244,0.7); transition: width 0.15s linear; }
+        .progress-meta { display: flex; justify-content: space-between; font-size: 12px; color: #9ba7b4; margin-bottom: 14px; font-weight: 600; }
+        .resource-console { background: #0c1015; border: 1px solid #263242; border-radius: 4px; padding: 12px 14px; font-family: "Consolas","Courier New",monospace; font-size: 12px; color: #7cc5fb; line-height: 1.55; min-height: 68px; }
+        .dialog-footer { padding: 12px 24px; background: #14181f; border-top: 1px solid #26303d; display: flex; justify-content: flex-end; }
+        .cancel-launch-btn { background: #2b3543; border: 1px solid #445368; color: #d6e2ed; padding: 7px 18px; border-radius: 4px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+        .cancel-launch-btn:hover { background: #3d4b5e; color: #fff; }
+        .steam-bottom-bar { height: 40px; background: #13171d; border-top: 1px solid rgba(102,192,244,0.15); padding: 0 22px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #8f98a0; z-index: 70; }
+        .bottom-status-left { display: flex; align-items: center; gap: 12px; overflow: hidden; white-space: nowrap; }
+        .bottom-dl-badge { color: var(--steam-blue); font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: 0.6px; }
+        .bottom-task-text { color: #d6e2ed; font-weight: 500; }
+        .bottom-progress-mini { width: 160px; height: 7px; background: #0b0e13; border: 1px solid #263140; border-radius: 2px; overflow: hidden; display: none; }
+        .bottom-progress-mini-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#1a9fff,#57cbde); }
+        #game-container { display: none; position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 100; background: #000; }
+        #game-frame { width: 100%; height: 100%; border: none; }
+        #back-btn { position: fixed; bottom: 18px; right: 18px; z-index: 150; background: rgba(19,25,34,0.92); color: #fff; border: 1px solid var(--steam-blue); padding: 11px 20px; border-radius: 5px; font-size: 13px; font-weight: 700; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 6px 22px rgba(0,0,0,0.8),0 0 12px rgba(102,192,244,0.3); transition: all 0.2s ease; }
+        #back-btn:hover { background: var(--steam-bright); color: #091017; transform: scale(1.05); }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(7,10,15,0.85); backdrop-filter: blur(8px); z-index: 70; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .profile-dialog { width: 480px; max-width: 94vw; background: linear-gradient(180deg,#232b36 0%,#171c24 100%); border: 1px solid #45586e; border-radius: 6px; box-shadow: 0 25px 70px rgba(0,0,0,0.9),0 0 30px rgba(26,159,255,0.2); overflow: hidden; animation: dialogIn 0.25s ease; }
+        @keyframes dialogIn { from { opacity: 0; transform: scale(0.94) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .profile-dialog .dialog-header { cursor: default; }
+        .dialog-close-x { background: transparent; border: none; color: #8f98a0; font-size: 16px; cursor: pointer; padding: 2px 6px; border-radius: 3px; transition: all 0.2s; }
+        .dialog-close-x:hover { color: #fff; background: rgba(255,255,255,0.1); }
+        .profile-body { padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; }
+        .profile-preview-row { display: flex; align-items: center; gap: 18px; }
+        .profile-avatar-big { width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle at 30% 30%,#2a475e,#0f1722); border: 2px solid var(--steam-blue); box-shadow: 0 0 22px rgba(102,192,244,0.45); display: flex; align-items: center; justify-content: center; font-size: 44px; flex-shrink: 0; }
+        .profile-preview-info { display: flex; flex-direction: column; gap: 4px; }
+        .profile-preview-name { font-size: 18px; font-weight: 800; color: #fff; }
+        .profile-preview-status { font-size: 12.5px; color: #57cbde; font-weight: 600; }
+        .profile-field-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--steam-blue); margin-bottom: 6px; }
+        .profile-input { width: 100%; background: #141922; border: 1px solid #2e3a4a; border-radius: 4px; padding: 9px 12px; color: #e5eef5; font-size: 13px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+        .profile-input:focus { border-color: var(--steam-blue); box-shadow: 0 0 10px rgba(102,192,244,0.25); }
+        .avatar-picker { display: grid; grid-template-columns: repeat(10,1fr); gap: 6px; }
+        .avatar-option { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #141922; border: 1px solid #2e3a4a; display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; transition: all 0.15s; }
+        .avatar-option:hover { border-color: var(--steam-blue); background: #1d2836; transform: scale(1.1); }
+        .avatar-option.selected { border-color: var(--steam-bright); background: rgba(26,159,255,0.2); box-shadow: 0 0 10px rgba(26,159,255,0.5); }
+        .profile-save-btn { background: linear-gradient(90deg,#75b022 0%,#588a1b 100%); border: 1px solid #96d936; border-radius: 4px; color: #fff; font-size: 14px; font-weight: 800; letter-spacing: 1px; padding: 11px 20px; cursor: pointer; transition: all 0.2s; box-shadow: 0 0 18px rgba(117,176,34,0.4); }
+        .profile-save-btn:hover { background: linear-gradient(90deg,#8ed629 0%,#6aa621 100%); box-shadow: 0 0 26px rgba(142,214,41,0.65); }
+        @media (max-width: 860px) { .game-body-content { grid-template-columns: 1fr; } .library-sidebar { width: 230px; } .avatar-picker { grid-template-columns: repeat(8,1fr); } }
+    
+        .upload-game-btn { margin:10px 12px 6px; display:flex; align-items:center; justify-content:center; gap:8px; padding:9px 12px; border:1px dashed #3d5269; border-radius:4px; background:rgba(34,43,53,0.5); color:var(--steam-blue); font-size:12.5px; font-weight:700; cursor:pointer; transition:all 0.2s; letter-spacing:0.4px; }
+        .upload-game-btn:hover { border-color:var(--steam-bright); background:#22303e; color:#fff; box-shadow:0 0 12px rgba(26,159,255,0.25); }
+        .upload-game-btn .upload-plus { font-size:16px; line-height:1; }
+        .upload-hint { font-size:10.5px; color:#8f98a0; line-height:1.45; margin:2px 12px 12px; }
+        .row-remove { display:none; background:none; border:none; color:#8f98a0; font-size:12px; cursor:pointer; padding:2px 5px; border-radius:3px; flex-shrink:0; }
+        .game-row:hover .row-remove { display:inline; }
+        .row-remove:hover { color:#ff6b6b; background:rgba(255,107,107,0.15); }
+    </style>
+</head>
+<body>
+
+<canvas id="space-canvas"></canvas>
+
+<header class="steam-topbar">
+    <div class="topbar-left">
+        <div class="steam-logo">
+            <div class="steam-logo-icon">🚀</div>
+            <span>STEAM SPACE</span>
+        </div>
+        <nav class="top-nav">
+            <span data-view="store" onclick="switchView('store')">Магазин</span>
+            <span data-view="library" class="active" onclick="switchView('library')">Библиотека</span>
+            <span data-view="community" onclick="switchView('community')">Сообщество</span>
+            <span data-view="workshop" onclick="switchView('workshop')">Мастерская</span>
+        </nav>
+    </div>
+    <div class="topbar-right">
+        <button class="sound-toggle-btn" id="sound-btn" onclick="toggleSound()">🔊 Звук: ВКЛ</button>
+        <div class="user-badge" id="user-badge" onclick="openProfile()" title="Открыть профиль">
+            <span class="user-avatar-mini" id="user-avatar-display">🚀</span>
+            <span class="online-indicator"></span>
+            <span id="user-name-display">Commander_RU</span>
+            <span>•</span>
+            <span id="user-status-display">В сети</span>
+        </div>
+    </div>
+</header>
+
+<div class="steam-workspace">
+
+    <div class="view" id="view-library">
+        <aside class="library-sidebar">
+            <div>
+                <div class="sidebar-header"><span>Библиотека</span><span id="lib-count">2 игры</span></div>
+                <div class="search-box">
+                    <input type="text" class="search-input" placeholder="Поиск по играм..." oninput="filterGames(this.value)">
+                </div>
+                <div class="category-title">▼ Установленные (2)</div>
+                <div class="game-list" id="game-list">
+                    <div class="game-row selected" id="row-td" data-key="td" onclick="selectGame('td')">
+                        <div class="game-row-left"><div class="game-mini-icon">🛸</div><span>Space Nebula TD</span></div>
+                        <span class="row-badge">2D</span>
+                    </div>
+                    <div class="game-row" id="row-clicker" data-key="clicker" onclick="selectGame('clicker')">
+                        <div class="game-row-left"><div class="game-mini-icon">⭐</div><span>Космическая Тапалка</span></div>
+                        <span class="row-badge">TOP</span>
+                    </div>
+                </div>
+            </div>
+            
+                <label class="upload-game-btn" for="picker-upload">
+                    <span class="upload-plus">＋</span><span>Загрузить игру</span>
+                </label>
+                <input type="file" id="picker-upload" accept=".html,.htm" style="display:none" onchange="uploadGame(event)">
+                <div class="upload-hint">Загрузите собственную игру — файл .html или .htm. Тип и содержимое проверяются автоматически.</div>
+
+            <div class="local-files-panel">
+                <div class="local-files-title">Локальные файлы игр</div>
+                <div>Привяжите файл вручную, если браузер блокирует автозапуск:</div>
+                <label class="file-bind-btn" for="picker-td">
+                    <span>📁 space_nebula_td.html</span>
+                    <span id="bind-status-td">Авто</span>
+                </label>
+                <input type="file" id="picker-td" accept=".html" style="display:none" onchange="bindLocalFile(event,'td')">
+                <label class="file-bind-btn" for="picker-clicker">
+                    <span>📁 rocket_clicker.html</span>
+                    <span id="bind-status-clicker">Авто</span>
+                </label>
+                <input type="file" id="picker-clicker" accept=".html" style="display:none" onchange="bindLocalFile(event,'clicker')">
+            </div>
+        </aside>
+
+        <main class="game-detail-view">
+            <div class="game-hero-banner" id="hero-banner">
+                <div class="banner-glow" id="banner-glow"></div>
+                <div class="banner-bg-emoji" id="banner-emoji">🛸</div>
+                <div class="hero-title-block">
+                    <div class="hero-tags" id="hero-tags">
+                        <span class="hero-tag">Tower Defense</span>
+                        <span class="hero-tag">Космос</span>
+                        <span class="hero-tag">Стратегия</span>
+                    </div>
+                    <div class="hero-game-name" id="hero-title">Space Nebula TD</div>
+                    <div class="hero-tagline" id="hero-tagline">Обороняйте орбитальную станцию от волн вражеской армады</div>
+                </div>
+            </div>
+
+            <div class="action-bar">
+                <button class="steam-play-btn" id="play-btn" onclick="startFakeLaunch()">
+                    <span>▶</span><span id="play-btn-text">ИГРАТЬ</span>
+                </button>
+                <div class="steam-stats">
+                    <div class="stat-item"><span class="stat-label">Steam Cloud</span><span class="stat-value" style="color:#66c0f4;">☁ Актуально</span></div>
+                    <div class="stat-item"><span class="stat-label">Запусков</span><span class="stat-value" id="stat-launches">0 раз</span></div>
+                    <div class="stat-item"><span class="stat-label">Исполняемый файл</span><span class="stat-value" id="stat-file">space_nebula_td.html</span></div>
+                </div>
+            </div>
+
+            <div class="game-body-content">
+                <div class="steam-panel">
+                    <div class="panel-heading"><span>Об этой игре</span><span style="font-size:11px;color:#8f98a0;">Полная версия</span></div>
+                    <p class="game-description-text" id="game-desc">Обороняйте орбитальный сектор и защищайте центральную базу от нарастающих волн космического флота. Стройте турели в реальном времени, повышайте их уровень эволюции и вызывайте орбитальный удар при прорыве обороны.</p>
+                    <ul class="feature-list" id="game-features">
+                        <li>Управление: ЛКМ — установка турели, ПКМ — отмена или продажа</li>
+                        <li>Система комбо-множителей, ускорение волн и прокачка прочности базы</li>
+                        <li>Космический арсенал с выбором орудий и тактическим орбитальным ударом</li>
+                    </ul>
+                </div>
+                <div class="steam-panel">
+                    <div class="panel-heading"><span>Достижения Steam</span><span style="font-size:11px;color:#a4d007;">3 / 3 открыто</span></div>
+                    <div class="achievements-grid" id="game-achievements">
+                        <div class="ach-card"><div class="ach-icon">🛡️</div><div><div class="ach-title">Орбитальный бастион</div><div class="ach-desc">Постройте первую защитную турель на орбите</div></div></div>
+                        <div class="ach-card"><div class="ach-icon">☄️</div><div><div class="ach-title">Гнев небес</div><div class="ach-desc">Примените орбитальный удар по скоплению врагов</div></div></div>
+                        <div class="ach-card"><div class="ach-icon">⚡</div><div><div class="ach-title">Максимальная эволюция</div><div class="ach-desc">Улучшите турель и прочность базы</div></div></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="view hidden" id="view-store">
+        <div class="store-header">
+            <div class="store-header-title">Магазин Steam Space</div>
+            <div class="store-header-sub">Рекомендуемые игры, новинки и лучшие предложения недели</div>
+        </div>
+        <div class="store-featured">
+            <div class="store-featured-emoji">🌌</div>
+            <div class="store-featured-left">
+                <span class="store-featured-badge">🔥 Предложение недели</span>
+                <div class="store-featured-title">Starfall Odyssey</div>
+                <div class="store-featured-desc">Открытый космос, исследование далёких галактик, торговля и бои. Постройте собственную флотилию и проложите курс к неизведанным мирам.</div>
+                <div class="store-featured-price-row">
+                    <span class="store-featured-discount">-33%</span>
+                    <span class="store-featured-old">2 249 ₽</span>
+                    <span class="store-featured-price">1 499 ₽</span>
+                </div>
+            </div>
+        </div>
+        <div class="store-grid" id="store-grid"></div>
+    </div>
+
+    <div class="view hidden" id="view-community">
+        <div class="community-header">
+            <div class="community-header-title">Сообщество Steam Space</div>
+            <div class="community-header-sub">Обсуждения, скриншоты и новости от игроков</div>
+        </div>
+        <div class="community-feed" id="community-feed"></div>
+    </div>
+
+    <div class="view hidden" id="view-workshop">
+        <div class="workshop-header">
+            <div class="workshop-header-title">Мастерская Steam</div>
+            <div class="workshop-header-sub">Моды, карты и дополнения от сообщества</div>
+        </div>
+        <div class="workshop-grid" id="workshop-grid"></div>
+    </div>
+
+</div>
+
+<div id="launch-overlay">
+    <div class="steam-launch-dialog">
+        <div class="dialog-header">
+            <span>Запуск приложения — Steam Client</span>
+            <span id="dialog-timer">Осталось: 15 сек.</span>
+        </div>
+        <div class="dialog-body">
+            <div class="launching-game-row">
+                <div class="launching-icon" id="dialog-icon">🛸</div>
+                <div>
+                    <div class="launching-title" id="dialog-game-title">Space Nebula TD</div>
+                    <div class="launching-sub" id="dialog-stage-title">Подготовка к запуску...</div>
+                </div>
+            </div>
+            <div class="progress-wrapper"><div class="progress-fill" id="dialog-progress-bar"></div></div>
+            <div class="progress-meta">
+                <span id="dialog-step-text">Загрузка ресурсов...</span>
+                <span id="dialog-percent">0%</span>
+            </div>
+            <div class="resource-console" id="dialog-console">&gt; Проверка целостности локальных файлов...</div>
+        </div>
+        <div class="dialog-footer">
+            <button class="cancel-launch-btn" onclick="cancelLaunch()">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="profile-modal">
+    <div class="profile-dialog">
+        <div class="dialog-header">
+            <span>Редактировать профиль</span>
+            <button class="dialog-close-x" onclick="closeProfile()">✕</button>
+        </div>
+        <div class="profile-body">
+            <div class="profile-preview-row">
+                <div class="profile-avatar-big" id="profile-avatar-preview">🚀</div>
+                <div class="profile-preview-info">
+                    <div class="profile-preview-name" id="profile-preview-name">Commander_RU</div>
+                    <div class="profile-preview-status" id="profile-preview-status">В сети</div>
+                </div>
+            </div>
+            <div>
+                <div class="profile-field-label">Аватар</div>
+                <div class="avatar-picker" id="avatar-picker"></div>
+            </div>
+            <div>
+                <div class="profile-field-label">Имя пользователя</div>
+                <input type="text" class="profile-input" id="profile-name-input" maxlength="24" placeholder="Введите имя...">
+            </div>
+            <div>
+                <div class="profile-field-label">Статус</div>
+                <input type="text" class="profile-input" id="profile-status-input" maxlength="32" placeholder="В сети / В игре / Отошёл...">
+            </div>
+            <button class="profile-save-btn" onclick="saveProfile()">💾 СОХРАНИТЬ ПРОФИЛЬ</button>
+        </div>
+    </div>
+</div>
+
+<footer class="steam-bottom-bar">
+    <div class="bottom-status-left">
+        <span class="bottom-dl-badge" id="bottom-badge">УПРАВЛЕНИЕ ЗАГРУЗКАМИ</span>
+        <span class="bottom-task-text" id="bottom-status-text">Готов к запуску • Ожидание команды игрока</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;">
+        <div class="bottom-progress-mini" id="bottom-mini-bar"><div class="bottom-progress-mini-fill" id="bottom-mini-fill"></div></div>
+        <span id="bottom-speed" style="min-width:72px;text-align:right;">0.0 МБ/с</span>
+    </div>
+</footer>
+
+<div id="game-container">
+    <iframe id="game-frame" src=""></iframe>
+    <button id="back-btn" onclick="exitGame()">🏠 Главное меню</button>
+</div>
+
+<script>
+const canvas=document.getElementById('space-canvas');const ctx=canvas.getContext('2d');let stars=[];
+function resizeCanvas(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;stars=Array.from({length:110},()=>({x:Math.random()*canvas.width,y:Math.random()*canvas.height,r:Math.random()*1.6+0.4,speed:Math.random()*0.25+0.05,alpha:Math.random()*0.8+0.2}));}
+window.addEventListener('resize',resizeCanvas);resizeCanvas();
+function animateStars(){ctx.clearRect(0,0,canvas.width,canvas.height);for(const s of stars){s.y-=s.speed;if(s.y<0){s.y=canvas.height;s.x=Math.random()*canvas.width;}ctx.fillStyle=`rgba(180,225,255,${s.alpha})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();}requestAnimationFrame(animateStars);}
+animateStars();
+
+let soundEnabled=true;let audioCtx=null;
+function playTone(freq,duration,type='sine',vol=0.06){if(!soundEnabled)return;try{if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();const osc=audioCtx.createOscillator();const gain=audioCtx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,audioCtx.currentTime);gain.gain.setValueAtTime(vol,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+duration);osc.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+duration);}catch(e){}}
+function toggleSound(){soundEnabled=!soundEnabled;document.getElementById('sound-btn').textContent=soundEnabled?'🔊 Звук: ВКЛ':'🔇 Звук: ВЫКЛ';if(soundEnabled)playTone(520,0.12);}
+
+const games={
+td:{title:'Space Nebula TD',tagline:'Обороняйте орбитальную станцию от волн вражеской армады',tags:['Tower Defense','Космос','Стратегия'],icon:'🛸',fileName:'space_nebula_td.html',url:'space_nebula_td.html',launches:0,desc:'Обороняйте орбитальный сектор и защищайте центральную базу от нарастающих волн космического флота. Стройте турели в реальном времени, повышайте их уровень эволюции и вызывайте орбитальный удар при прорыве обороны.',features:['Управление: ЛКМ — установка турели, ПКМ — отмена или продажа','Система комбо-множителей, ускорение волн и прокачка прочности базы','Космический арсенал с выбором орудий и тактическим орбитальным ударом'],achievements:[{icon:'🛡️',title:'Орбитальный бастион',desc:'Постройте первую защитную турель на орбите'},{icon:'☄️',title:'Гнев небес',desc:'Примените орбитальный удар по скоплению врагов'},{icon:'⚡',title:'Максимальная эволюция',desc:'Улучшите турель и прочность базы'}],bannerBg:'radial-gradient(circle at 75% 30%, #2a475e 0%, #101722 85%)',glowColor:'radial-gradient(circle, rgba(102, 192, 244, 0.28) 0%, transparent 70%)',steps:[{t:0,stage:'Подготовка к запуску Space Nebula TD...',log:'Проверка целостности файла space_nebula_td.html...',speed:'14.2 МБ/с'},{t:2.5,stage:'Докачка шейдеров космической туманности...',log:'Загрузка: nebula_particles_hd.pak (5.2 / 12.8 МБ)...',speed:'31.4 МБ/с'},{t:5.5,stage:'Загрузка текстур турелей и орбитального лазера...',log:'Распаковка: turret_models_evolution.atlas [OK]',speed:'38.9 МБ/с'},{t:8.5,stage:'Компиляция звукового банка выстрелов и взрывов...',log:'Докачка: sfx_orbital_strike_master.ogg (100%)',speed:'24.6 МБ/с'},{t:11.5,stage:'Синхронизация баланса волн со Steam Cloud...',log:'Инициализация графического движка Canvas 2D...',speed:'9.8 МБ/с'},{t:13.8,stage:'Запуск исполняемого модуля Space Nebula TD...',log:'Всё готово. Открытие игрового окна...',speed:'0.0 МБ/с'}]},
+clicker:{title:'Космическая Тапалка — Ракета',tagline:'Прокачайте звездолёт от Орбиты Земли до глубин Вселенной',tags:['Кликер','Аркада','Космос'],icon:'⭐',fileName:'rocket_clicker.html',url:'rocket_clicker.html',launches:0,desc:'Нажимайте на ракету, чтобы добывать звёзды и выходить на новые космические орбиты. Инвестируйте собранные звёзды в усилитель тапа, плазменный двигатель и автономных дронов-сборщиков.',features:['Мгновенная реакция на клики и прогрессивная смена космических фонов','Улучшения: Усилитель тапа, Плазменный двигатель и Дрон-сборщик','Автоматический пассивный доход звёзд каждую секунду'],achievements:[{icon:'🚀',title:'Первая орбита',desc:'Совершите первый запуск ракеты и соберите звёзды'},{icon:'🔥',title:'Плазменный форсаж',desc:'Улучшите плазменный двигатель ракеты'},{icon:'🛸',title:'Флот дронов',desc:'Активируйте автоматический сбор звёзд дронами'}],bannerBg:'radial-gradient(circle at 75% 30%, #4e264a 0%, #101722 85%)',glowColor:'radial-gradient(circle, rgba(244, 102, 184, 0.28) 0%, transparent 70%)',steps:[{t:0,stage:'Подготовка к запуску Космической Тапалки...',log:'Проверка локального кэша rocket_clicker.html...',speed:'16.5 МБ/с'},{t:2.5,stage:'Докачка текстур орбиты Земли и дальнего космоса...',log:'Загрузка: orbit_backgrounds_4k.pak (8.1 / 18.4 МБ)...',speed:'35.2 МБ/с'},{t:5.5,stage:'Загрузка эффектов плазменного двигателя ракеты...',log:'Распаковка: plasma_thruster_v2.shader [OK]',speed:'29.7 МБ/с'},{t:8.5,stage:'Докачка моделей дронов-сборщиков и звёздных частиц...',log:'Докачка: drone_harvester_ai.bin (100%)',speed:'25.1 МБ/с'},{t:11.5,stage:'Синхронизация счётчика звёзд со Steam Cloud...',log:'Проверка множителей клика и автосбора...',speed:'11.3 МБ/с'},{t:13.8,stage:'Запуск Космической Тапалки...',log:'Двигатели прогреты. Переход в игровой режим...',speed:'0.0 МБ/с'}]}
+};
+
+let selectedKey='td';let launchInterval=null;const LAUNCH_DURATION=15000;
+
+function switchView(viewName){playTone(480,0.06,'triangle',0.03);document.querySelectorAll('.top-nav span').forEach(s=>{s.classList.toggle('active',s.dataset.view===viewName);});document.querySelectorAll('.view').forEach(v=>{v.classList.toggle('hidden',v.id!=='view-'+viewName);});const statusMap={library:'Библиотека — выберите игру для запуска',store:'Магазин — предложения недели и новинки',community:'Сообщество — обсуждения и новости игроков',workshop:'Мастерская — моды и дополнения'};document.getElementById('bottom-status-text').textContent=statusMap[viewName];document.getElementById('bottom-badge').textContent='РАЗДЕЛ';}
+
+const AVATARS=['🚀','🛸','⭐','👾','🤖','👨‍🚀','👩‍🚀','🦊','🐺','🐉','🦅','🐙','🦈','🧙','🧛','🥷','👑','🎮','💀','🎯'];
+let profile={name:'Commander_RU',status:'В сети',avatar:'🚀'};
+function loadProfile(){try{const saved=JSON.parse(localStorage.getItem('steamProfile')||'null');if(saved&&saved.name&&saved.avatar){profile=saved;}}catch(e){}}
+function applyProfile(){document.getElementById('user-name-display').textContent=profile.name;document.getElementById('user-status-display').textContent=profile.status;document.getElementById('user-avatar-display').textContent=profile.avatar;const pa=document.getElementById('profile-avatar-preview');const pn=document.getElementById('profile-preview-name');const ps=document.getElementById('profile-preview-status');if(pa)pa.textContent=profile.avatar;if(pn)pn.textContent=profile.name;if(ps)ps.textContent=profile.status;}
+function renderAvatarPicker(){const picker=document.getElementById('avatar-picker');picker.innerHTML=AVATARS.map(a=>`<div class="avatar-option ${a===profile.avatar?'selected':''}" data-avatar="${a}">${a}</div>`).join('');picker.querySelectorAll('.avatar-option').forEach(btn=>{btn.addEventListener('click',()=>{const chosen=btn.dataset.avatar;picker.querySelectorAll('.avatar-option').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');document.getElementById('profile-avatar-preview').textContent=chosen;playTone(560,0.08,'triangle',0.04);});});}
+function openProfile(){playTone(520,0.1);document.getElementById('profile-avatar-preview').textContent=profile.avatar;document.getElementById('profile-preview-name').textContent=profile.name;document.getElementById('profile-preview-status').textContent=profile.status;document.getElementById('profile-name-input').value=profile.name;document.getElementById('profile-status-input').value=profile.status;renderAvatarPicker();document.getElementById('profile-modal').classList.add('show');}
+function closeProfile(){playTone(380,0.08);document.getElementById('profile-modal').classList.remove('show');}
+function saveProfile(){const name=document.getElementById('profile-name-input').value.trim()||'Игрок';const status=document.getElementById('profile-status-input').value.trim()||'В сети';const avatar=document.getElementById('profile-avatar-preview').textContent;profile={name,status,avatar};try{localStorage.setItem('steamProfile',JSON.stringify(profile));}catch(e){}applyProfile();closeProfile();playTone(700,0.16);document.getElementById('bottom-status-text').textContent=`Профиль сохранён: ${profile.name} • ${profile.status}`;}
+
+function selectGame(key){if(launchInterval)return;playTone(440,0.08,'triangle',0.04);selectedKey=key;const g=games[key];document.querySelectorAll('#game-list .game-row').forEach(r=>r.classList.toggle('selected',r.dataset.key===key));document.getElementById('banner-emoji').textContent=g.icon;document.getElementById('hero-banner').style.background=g.bannerBg;document.getElementById('banner-glow').style.background=g.glowColor;document.getElementById('hero-title').textContent=g.title;document.getElementById('hero-tagline').textContent=g.tagline;document.getElementById('stat-file').textContent=g.fileName;document.getElementById('stat-launches').textContent=g.launches+' раз';document.getElementById('game-desc').textContent=g.desc;document.getElementById('hero-tags').innerHTML=g.tags.map(t=>`<span class="hero-tag">${t}</span>`).join('');document.getElementById('game-features').innerHTML=g.features.map(f=>`<li>${f}</li>`).join('');document.getElementById('game-achievements').innerHTML=g.achievements.map(a=>`<div class="ach-card"><div class="ach-icon">${a.icon}</div><div><div class="ach-title">${a.title}</div><div class="ach-desc">${a.desc}</div></div></div>`).join('');}
+function filterGames(query){const q=query.toLowerCase().trim();document.querySelectorAll('#game-list .game-row').forEach(r=>{const g=games[r.dataset.key];r.style.display=g&&g.title.toLowerCase().includes(q)?'flex':'none';});}
+function bindLocalFile(event,key){const file=event.target.files[0];if(!file)return;playTone(620,0.14);games[key].url=URL.createObjectURL(file);games[key].fileName=file.name;const statusEl=document.getElementById('bind-status-'+key);statusEl.textContent='Готово ✓';statusEl.style.color='#a4d007';if(selectedKey===key){document.getElementById('stat-file').textContent=file.name;}document.getElementById('bottom-status-text').textContent=`Файл "${file.name}" успешно подключён к библиотеке`;}
+
+function startFakeLaunch(){if(launchInterval)return;playTone(580,0.15,'sine',0.07);setTimeout(()=>playTone(760,0.2,'sine',0.07),110);const g=games[selectedKey];const startTime=Date.now();const playBtn=document.getElementById('play-btn');playBtn.disabled=true;document.getElementById('play-btn-text').textContent='ЗАПУСК...';document.getElementById('dialog-icon').textContent=g.icon;document.getElementById('dialog-game-title').textContent=g.title;document.getElementById('launch-overlay').style.display='flex';document.getElementById('bottom-badge').textContent='ЗАГРУЗКА РЕСУРСОВ';document.getElementById('bottom-mini-bar').style.display='block';launchInterval=setInterval(()=>{const elapsed=Date.now()-startTime;const progress=Math.min(elapsed/LAUNCH_DURATION,1);const percent=Math.floor(progress*100);const remainingSec=Math.max(0,Math.ceil((LAUNCH_DURATION-elapsed)/1000));const elapsedSec=elapsed/1000;let currentStep=g.steps[0];for(let i=0;i<g.steps.length;i++){if(elapsedSec>=g.steps[i].t){currentStep=g.steps[i];}}document.getElementById('dialog-timer').textContent=`Осталось: ${remainingSec} сек.`;document.getElementById('dialog-progress-bar').style.width=percent+'%';document.getElementById('dialog-percent').textContent=percent+'%';document.getElementById('dialog-stage-title').textContent=currentStep.stage;document.getElementById('dialog-step-text').textContent=`Запуск: ${g.title}`;document.getElementById('dialog-console').innerHTML=`&gt; ${currentStep.log}<br>&gt; Прогресс подготовки ресурсов: ${percent}%`;document.getElementById('bottom-status-text').textContent=`Запускается ${g.title} — ${currentStep.stage} (${percent}%)`;document.getElementById('bottom-mini-fill').style.width=percent+'%';document.getElementById('bottom-speed').textContent=currentStep.speed;if(progress>=1){clearInterval(launchInterval);launchInterval=null;openGameFrame(g);}},100);}
+function cancelLaunch(){if(launchInterval){clearInterval(launchInterval);launchInterval=null;}playTone(300,0.15);resetLauncherState('Запуск отменён пользователем');}
+function openGameFrame(gameObj){playTone(880,0.25,'triangle',0.08);gameObj.launches+=1;document.getElementById('stat-launches').textContent=gameObj.launches+' раз';document.getElementById('launch-overlay').style.display='none';document.getElementById('bottom-badge').textContent='В ИГРЕ';document.getElementById('bottom-status-text').textContent=`Активен сеанс: ${gameObj.title}`;document.getElementById('bottom-mini-bar').style.display='none';document.getElementById('bottom-speed').textContent='В игре';const frame=document.getElementById('game-frame');if(gameObj.isCustom){frame.setAttribute('sandbox','allow-scripts allow-pointer-lock allow-modals');}else{frame.removeAttribute('sandbox');}frame.src=gameObj.url;document.getElementById('game-container').style.display='block';}
+function exitGame(){playTone(420,0.14);document.getElementById('game-container').style.display='none';document.getElementById('game-frame').src='';resetLauncherState('Сеанс завершён • Облачные сохранения синхронизированы');}
+function resetLauncherState(statusMessage){document.getElementById('launch-overlay').style.display='none';const playBtn=document.getElementById('play-btn');playBtn.disabled=false;document.getElementById('play-btn-text').textContent='ИГРАТЬ';document.getElementById('bottom-badge').textContent='УПРАВЛЕНИЕ ЗАГРУЗКАМИ';document.getElementById('bottom-status-text').textContent=statusMessage;document.getElementById('bottom-mini-bar').style.display='none';document.getElementById('bottom-mini-fill').style.width='0%';document.getElementById('bottom-speed').textContent='0.0 МБ/с';}
+
+const storeGames=[
+{id:'s1',icon:'🌌',title:'Starfall Odyssey',tags:['Космос','RPG','Открытый мир'],rating:'Очень положительные',price:'1 499 ₽',discount:'-33%',oldPrice:'2 249 ₽'},
+{id:'s2',icon:'🛰️',title:'Nebula Explorer',tags:['Приключения','Космос'],rating:'Положительные',price:'899 ₽',discount:null,oldPrice:null},
+{id:'s3',icon:'🏗️',title:'Galactic Empire Builder',tags:['Стратегия','Строительство'],rating:'Крайне положительные',price:'2 199 ₽',discount:'-20%',oldPrice:'2 749 ₽'},
+{id:'s4',icon:'⛏️',title:'Astro Miner 2077',tags:['Симулятор','Космос'],rating:'Смешанные',price:'599 ₽',discount:null,oldPrice:null},
+{id:'s5',icon:'🏎️',title:'Void Runner',tags:['Гонки','Экшен'],rating:'Положительные',price:'449 ₽',discount:'-50%',oldPrice:'898 ₽'},
+{id:'s6',icon:'🧬',title:'Quantum Colony',tags:['Выживание','Стратегия'],rating:'Очень положительные',price:'1 799 ₽',discount:null,oldPrice:null},
+{id:'s7',icon:'☀️',title:'Solar Drift',tags:['Инди','Головоломка'],rating:'Положительные',price:'299 ₽',discount:null,oldPrice:null},
+{id:'s8',icon:'⚔️',title:'Deep Space Tactics',tags:['Тактика','Космос','Пошаговая'],rating:'Крайне положительные',price:'1 299 ₽',discount:'-15%',oldPrice:'1 529 ₽'},
+{id:'s9',icon:'👾',title:'Alien Invasion Simulator',tags:['Экшен','Шутер'],rating:'Смешанные',price:'749 ₽',discount:null,oldPrice:null},
+{id:'s10',icon:'🪐',title:'Ringworld Chronicles',tags:['RPG','Фантастика'],rating:'Очень положительные',price:'1 999 ₽',discount:'-25%',oldPrice:'2 665 ₽'},
+{id:'s11',icon:'🚀',title:'Rocket Tycoon',tags:['Симулятор','Менеджмент'],rating:'Положительные',price:'699 ₽',discount:null,oldPrice:null},
+{id:'s12',icon:'🌠',title:'Meteor Storm',tags:['Аркада','Экшен'],rating:'Смешанные',price:'349 ₽',discount:null,oldPrice:null}
+];
+function renderStore(){const grid=document.getElementById('store-grid');grid.innerHTML=storeGames.map((g,i)=>`<div class="store-card" style="animation-delay:${i*0.03}s"><div class="store-card-banner">${g.icon}</div><div class="store-card-body"><div class="store-card-title">${g.title}</div><div class="store-card-tags">${g.tags.map(t=>`<span class="store-card-tag">${t}</span>`).join('')}</div><div class="store-card-rating">👍 ${g.rating}</div><div class="store-card-price-row">${g.discount?`<span class="store-card-discount">${g.discount}</span>`:''}${g.oldPrice?`<span class="store-card-oldprice">${g.oldPrice}</span>`:''}<span class="store-card-price">${g.price}</span></div><button class="store-buy-btn" data-id="${g.id}" onclick="buyGame(this)">🛒 В корзину</button></div></div>`).join('');}
+function buyGame(btn){if(btn.classList.contains('owned'))return;playTone(660,0.12);setTimeout(()=>playTone(880,0.14,'triangle',0.05),90);const gameId=btn.dataset.id;const game=storeGames.find(g=>g.id===gameId);btn.classList.add('owned');btn.textContent='✓ В корзине';document.getElementById('bottom-status-text').textContent=`Игра "${game?game.title:''}" добавлена в корзину`;document.getElementById('bottom-badge').textContent='КОРЗИНА';}
+
+const communityPosts=[
+{avatar:'👨‍🚀',author:'Nebula_Striker',time:'2 часа назад',title:'Мой рекорд в Space Nebula TD — 47 волн!',text:'Наконец-то прошёл 47 волн без единого прорыва. Стратегия простая: 4 турели у входа + орбитальный удар по боссу. Кто-нибудь пробовал дальше 50?',attachIcon:'🛸',attachText:'Скриншот: рекорд 47 волн',likes:'128',comments:'34'},
+{avatar:'👩‍🚀',author:'CosmoPilot',time:'5 часов назад',title:'Гайд по прокачке ракеты в Космической Тапалке',text:'Сначала качаем дрона-сборщика до 10 уровня — пассивный доход решает. Потом плазменный двигатель. Усилитель тапа — в последнюю очередь.',attachIcon:'🚀',attachText:'Скриншот: билд на дронов',likes:'94',comments:'21'},
+{avatar:'🦊',author:'FoxOfTheStars',time:'Вчера',title:'Ищу напарников для Galactic Empire Builder',text:'Собираю команду из 3-4 человек для совместного строительства империи. Опыт не важен, главное — желание. Пишите в личку!',attachIcon:'🏗️',attachText:'Ссылка: Discord-сервер',likes:'47',comments:'18'},
+{avatar:'🐙',author:'OctoGamer',time:'2 дня назад',title:'Обновление 2.4 для Space Nebula TD — что нового?',text:'Разрабы добавили новый тип турели — плазменный резак. Плюс переработали систему комбо. Стало заметно интереснее!',attachIcon:'⚡',attachText:'Патчноут v2.4',likes:'211',comments:'56'},
+{avatar:'🎯',author:'Sniper_2077',time:'3 дня назад',title:'Топ-5 модов для Мастерской на этой неделе',text:'HD Nebula Textures, Rebalanced Waves, Plasma Arsenal, Mega Turrets и Sound Overhaul — обязательны к установке.',attachIcon:'🧩',attachText:'Подборка модов',likes:'76',comments:'12'}
+];
+function renderCommunity(){const feed=document.getElementById('community-feed');feed.innerHTML=communityPosts.map((p,i)=>`<div class="feed-post" style="animation-delay:${i*0.05}s"><div class="feed-avatar">${p.avatar}</div><div class="feed-body"><div class="feed-meta"><span class="feed-author">${p.author}</span><span class="feed-time">${p.time}</span></div><div class="feed-title">${p.title}</div><div class="feed-text">${p.text}</div><div class="feed-attachment"><div class="feed-attachment-icon">${p.attachIcon}</div><div class="feed-attachment-text">${p.attachText}</div></div><div class="feed-actions"><span onclick="playTone(620,0.08)">👍 ${p.likes}</span><span onclick="playTone(560,0.08)">💬 ${p.comments}</span><span onclick="playTone(720,0.08)">↗ Поделиться</span></div></div></div>`).join('');}
+
+const workshopMods=[
+{icon:'🎨',title:'HD Nebula Textures',game:'Space Nebula TD',subs:'12.4K',size:'245 МБ',rating:'5 звёзд'},
+{icon:'⚖️',title:'Rebalanced Waves',game:'Space Nebula TD',subs:'8.1K',size:'1.2 МБ',rating:'4.8 звёзд'},
+{icon:'🔫',title:'Plasma Arsenal Pack',game:'Space Nebula TD',subs:'6.7K',size:'48 МБ',rating:'4.6 звёзд'},
+{icon:'🏰',title:'Mega Turrets',game:'Space Nebula TD',subs:'5.3K',size:'76 МБ',rating:'4.9 звёзд'},
+{icon:'🔊',title:'Sound Overhaul',game:'Space Nebula TD',subs:'4.9K',size:'120 МБ',rating:'4.7 звёзд'},
+{icon:'🚀',title:'Hyper Rocket Skins',game:'Космическая Тапалка',subs:'9.2K',size:'32 МБ',rating:'4.5 звёзд'},
+{icon:'🌌',title:'Deep Space Backgrounds',game:'Космическая Тапалка',subs:'7.4K',size:'210 МБ',rating:'4.8 звёзд'},
+{icon:'🤖',title:'Auto Drone AI',game:'Космическая Тапалка',subs:'3.8K',size:'5 МБ',rating:'4.4 звёзд'}
+];
+function renderWorkshop(){const grid=document.getElementById('workshop-grid');grid.innerHTML=workshopMods.map((m,i)=>`<div class="workshop-card" style="animation-delay:${i*0.04}s"><div class="workshop-banner">${m.icon}</div><div class="workshop-body"><div class="workshop-title">${m.title}</div><div class="workshop-game">${m.game}</div><div class="workshop-meta"><span>📥 ${m.subs} подписок</span><span>${m.size}</span></div><div class="workshop-meta" style="padding-top:0;"><span>⭐ ${m.rating}</span></div><button class="workshop-sub-btn" onclick="subscribeMod(this)">+ Подписаться</button></div></div>`).join('');}
+function subscribeMod(btn){if(btn.classList.contains('subscribed'))return;playTone(700,0.13);setTimeout(()=>playTone(900,0.14,'triangle',0.05),90);btn.classList.add('subscribed');btn.textContent='✓ Подписан';document.getElementById('bottom-status-text').textContent='Вы подписались на мод из Мастерской';document.getElementById('bottom-badge').textContent='МАСТЕРСКАЯ';}
+
+
+/* ==== Загрузка собственных HTML-игр ==== */
+const CUSTOM_ICONS=['🎮','👾','🕹️','🌠','🛰️','☄️','🌌','🛸'];
+const CUSTOM_THEMES=[
+ ['radial-gradient(circle at 75% 30%, #2a475e 0%, #101722 85%)','radial-gradient(circle, rgba(102,192,244,0.28) 0%, transparent 70%)'],
+ ['radial-gradient(circle at 75% 30%, #4e264a 0%, #101722 85%)','radial-gradient(circle, rgba(244,102,184,0.28) 0%, transparent 70%)'],
+ ['radial-gradient(circle at 75% 30%, #264a33 0%, #101722 85%)','radial-gradient(circle, rgba(102,244,164,0.28) 0%, transparent 70%)'],
+ ['radial-gradient(circle at 75% 30%, #4a3d26 0%, #101722 85%)','radial-gradient(circle, rgba(244,196,102,0.28) 0%, transparent 70%)']
+];
+let customCounter=0;
+function pluralGames(n){const d=n%100,d10=d%10;if(d>=11&&d<=14)return n+' игр';if(d10===1)return n+' игра';if(d10>=2&&d10<=4)return n+' игры';return n+' игр';}
+function updateLibCount(){document.getElementById('lib-count').textContent=pluralGames(Object.keys(games).length);}
+function extractHtmlTitle(text,fileName){const m=text.slice(0,8192).match(/<title[^>]*>([^<]{1,64})<\/title>/i);if(m&&m[1].trim())return m[1].trim();return fileName.replace(/\.(html?|htm)$/i,'')||'Моя игра';}
+function customSteps(title,fileName){return [{t:0,stage:'Подготовка к запуску '+title+'...',log:'Проверка целостности файла '+fileName+'...',speed:'12.4 МБ/с'},{t:3,stage:'Загрузка локальных игровых ресурсов...',log:'Распаковка: local_game_assets.pak [OK]',speed:'28.6 МБ/с'},{t:6,stage:'Инициализация HTML5-движка...',log:'Проверка Canvas, WebAudio и таймеров [OK]',speed:'19.2 МБ/с'},{t:9,stage:'Синхронизация со Steam Cloud...',log:'Сохранения актуальны. Сборка игрового сеанса...',speed:'7.8 МБ/с'},{t:12,stage:'Запуск '+title+'...',log:'Всё готово. Открытие игрового окна...',speed:'0.0 МБ/с'}];}
+function failUpload(msg){playTone(210,0.3,'sawtooth',0.07);document.getElementById('bottom-badge').textContent='ОШИБКА';document.getElementById('bottom-status-text').textContent=msg;}
+async function uploadGame(event){
+ const input=event.target;const file=input.files&&input.files[0];input.value='';
+ if(!file)return;
+ const fileName=file.name||'';
+ if(!/\.html?$/i.test(fileName)){failUpload('Ошибка: "'+fileName+'" — это не HTML-файл (нужно расширение .html или .htm)');return;}
+ if(file.type&&file.type!=='text/html'){failUpload('Ошибка: "'+fileName+'" имеет тип "'+file.type+'", а не text/html');return;}
+ let text='';
+ try{text=await file.text();}catch(e){failUpload('Ошибка: не удалось прочитать файл "'+fileName+'"');return;}
+ const head=text.slice(0,4096).toLowerCase();
+ if(head.indexOf('<!doctype html')<0&&head.indexOf('<html')<0){failUpload('Ошибка: внутри "'+fileName+'" нет HTML-разметки — это не HTML-документ');return;}
+ playTone(660,0.12);setTimeout(()=>playTone(880,0.16,'triangle',0.06),90);
+ const addedTitle=extractHtmlTitle(text,fileName);
+ addCustomGame(fileName,text,true);
+ document.getElementById('bottom-badge').textContent='БИБЛИОТЕКА';
+ document.getElementById('bottom-status-text').textContent='Игра "'+addedTitle+'" успешно добавлена в библиотеку ✓';
+}
+function addCustomGame(fileName,text,persist){
+ customCounter+=1;
+ const key='custom'+customCounter+'_'+Date.now();
+ const title=extractHtmlTitle(text,fileName);
+ const icon=CUSTOM_ICONS[customCounter%CUSTOM_ICONS.length];
+ const theme=CUSTOM_THEMES[customCounter%CUSTOM_THEMES.length];
+ const blob=new Blob([text],{type:'text/html'});
+ games[key]={title:title,tagline:'Ваша собственная HTML-игра',tags:['Локальная','HTML'],icon:icon,fileName:fileName,url:URL.createObjectURL(blob),launches:0,isCustom:true,htmlText:text,
+ desc:'Локальная HTML-игра, добавленная вручную. Запускается во встроенном игровом окне в изолированном режиме (sandbox) — без доступа к элементам лаунчера.',
+ features:['Загружена из файла: '+fileName,'Открывается во встроенном игровом окне лаунчера','Запуск и закрытие работают так же, как у остальных игр'],
+ achievements:[{icon:'🎮',title:'Своими руками',desc:'Добавьте собственную HTML-игру в библиотеку'},{icon:'🚀',title:'Первый контакт',desc:'Запустите свою игру из библиотеки'}],
+ bannerBg:theme[0],glowColor:theme[1],steps:customSteps(title,fileName)};
+ const list=document.getElementById('game-list');
+ const row=document.createElement('div');
+ row.className='game-row';row.id='row-'+key;row.dataset.key=key;
+ const left=document.createElement('div');left.className='game-row-left';
+ const mini=document.createElement('div');mini.className='game-mini-icon';mini.textContent=icon;
+ const nameSpan=document.createElement('span');nameSpan.textContent=title;
+ left.appendChild(mini);left.appendChild(nameSpan);
+ const badge=document.createElement('span');badge.className='row-badge';badge.textContent='HTML';
+ const del=document.createElement('button');del.className='row-remove';del.textContent='✕';del.title='Убрать игру из библиотеки';
+ del.addEventListener('click',function(ev){ev.stopPropagation();removeCustomGame(key);});
+ row.appendChild(left);row.appendChild(badge);row.appendChild(del);
+ row.addEventListener('click',()=>selectGame(key));
+ list.appendChild(row);
+ updateLibCount();
+ if(persist){saveCustomGames();selectGame(key);}
+}
+function removeCustomGame(key){
+ const g=games[key];if(!g)return;
+ playTone(300,0.15);
+ try{if(g.url&&g.url.indexOf('blob:')===0)URL.revokeObjectURL(g.url);}catch(e){}
+ delete games[key];
+ const row=document.getElementById('row-'+key);
+ if(row)row.remove();
+ if(selectedKey===key){const first=Object.keys(games)[0];if(first)selectGame(first);}
+ saveCustomGames();updateLibCount();
+ document.getElementById('bottom-status-text').textContent='Игра "'+g.title+'" удалена из библиотеки';
+}
+function saveCustomGames(){
+ try{
+  const arr=Object.keys(games).filter(k=>games[k].isCustom&&games[k].htmlText).map(k=>({title:games[k].title,fileName:games[k].fileName,html:games[k].htmlText}));
+  const total=arr.reduce((s,x)=>s+x.html.length,0);
+  if(total>3500000)return;
+  localStorage.setItem('steamCustomGames',JSON.stringify(arr));
+ }catch(e){}
+}
+function restoreCustomGames(){
+ try{
+  const arr=JSON.parse(localStorage.getItem('steamCustomGames')||'[]');
+  arr.forEach(item=>{if(item&&typeof item.html==='string'&&item.html)addCustomGame(item.fileName||'game.html',item.html,false);});
+ }catch(e){}
+}
+loadProfile();applyProfile();restoreCustomGames();renderStore();renderCommunity();renderWorkshop();updateLibCount();
+
+document.getElementById('profile-modal').addEventListener('click',function(e){if(e.target===this)closeProfile();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(document.getElementById('profile-modal').classList.contains('show'))closeProfile();}});
+document.getElementById('profile-name-input').addEventListener('input',function(){document.getElementById('profile-preview-name').textContent=this.value||'Игрок';});
+document.getElementById('profile-status-input').addEventListener('input',function(){document.getElementById('profile-preview-status').textContent=this.value||'В сети';});
+</script>
+</body>
+</html>
